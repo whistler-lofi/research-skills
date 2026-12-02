@@ -92,5 +92,5 @@ Linux·macOS 에서 열 일이 많으면 `.research-skills.yml` 의 `font` 를 �
 접근 토큰, 내부 절대경로는 올리지 않는다. 각 프로젝트의 `daily/` 는 그 프로젝트 안에 남는다.
 
 ```bash
-git ls-files | xargs grep -nE '/home/|/Users/|[A-Za-z0-9_-]{32,}' | grep -v '^docs/'
+git ls-files | xargs grep -nE '/home/[a-z]|/Users/[A-Za-z]|[A-Za-z0-9_]{32,}' | grep -v '^docs/'
 ```
