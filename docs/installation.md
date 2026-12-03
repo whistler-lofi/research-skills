@@ -11,20 +11,30 @@
 
 ## 0. 저장소 가져오기
 
+### 방법 A — Claude Code 플러그인
+
+이 저장소 자체가 Claude Code 마켓플레이스다 (`.claude-plugin/marketplace.json`).
+
 ```bash
-git clone https://github.com/<user>/research-skills.git ~/research-skills
+claude plugin marketplace add https://github.com/<user>/research-skills
+claude plugin install research-toolkit@research-skills
+claude plugin list                       # research-toolkit@research-skills 가 enabled 인지
+claude plugin details research-toolkit   # Component inventory 에 skill 이 잡히는지
 ```
 
-업데이트:
+업데이트: `claude plugin marketplace update research-skills`
+
+### 방법 B — 직접 clone
 
 ```bash
-cd ~/research-skills && git pull
+git clone https://github.com/<user>/research-skills.git ~/research-skills
+cd ~/research-skills && git pull          # 업데이트
 ```
 
 심링크로 설치했다면 `git pull` 만으로 모든 프로젝트에 반영된다. `--copy` 로 설치한 프로젝트는
 `install.sh` 를 다시 돌리거나 해당 폴더를 지우고 다시 설치한다.
 
----
+올리고 받는 흐름 전체는 [github.md](github.md) 에 있다.
 
 ## 1. 프로젝트에 연결
 
@@ -52,7 +62,7 @@ python .claude/skills/daily-research-wrapup/scripts/rwrap.py path
 
 | 환경 | 설치 | 호출 | 검증 |
 |---|---|---|---|
-| Claude Code | `install.sh` 가 만든 `<project>/.claude/skills/` (사용자 전역은 `~/.claude/skills/`) | "오늘 정리해줘" | 폴더 규약은 사용자 머신에서 확인함. 실제 호출은 미검증 |
+| Claude Code | `claude plugin install research-toolkit@research-skills`, 또는 `install.sh` 가 만든 `<project>/.claude/skills/` | "오늘 정리해줘" | `claude plugin validate` 통과. 실제 install·호출은 미검증 |
 | Claude Science | 프로젝트 지침에 `SKILL.md` 경로를 적어 세션 시작 시 읽게 한다 | "오늘 정리해줘" | 미검증 |
 | ChatGPT Codex | 저장소 루트 `AGENTS.md` 에서 `SKILL.md` 를 참조하게 한다 | "오늘 정리해줘" | 미검증 — Codex 공식 문서 확인 필요 |
 | 그 외 agent | `SKILL.md` 를 직접 읽히고 `scripts/rwrap.py` 를 쓰게 한다 | — | — |

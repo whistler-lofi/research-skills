@@ -1,0 +1,10 @@
+{
+  "name": "research-toolkit",
+  "displayName": "Research Toolkit",
+  "version": "0.1.0",
+  "description": "생물정보 연구 전반에서 재사용하는 연구 운영 skill 모음. 분석 방법이 아니라 연구를 '매듭짓고 쌓는' 절차를 표준화한다.",
+  "author": {
+    "name": "Chaemin Lim"
+  },
+  "license": "MIT"
+}
