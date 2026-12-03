@@ -42,3 +42,6 @@ E1·E2 는 파싱을 끝까지 한 뒤 **모든 누락을 한 번에** 보고한
 - Claude Code / Claude Science / Codex 에서의 실제 skill 호출 (설치 경로 규약만 확인함)
 - Windows 에서의 경로 처리
 - 실제 연구 프로젝트에서 1주일 이상 연속 사용
+
+빌드를 다시 돌리면 예제 pptx 가 (내용은 같아도) 바뀐 것으로 보인다 — zip 타임스탬프 때문이다.
+테스트 후 `git checkout -- skills/daily-research-wrapup/examples/sample-project/daily/2026-12/*.pptx` 로 되돌린다.
