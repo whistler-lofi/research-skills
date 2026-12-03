@@ -79,6 +79,10 @@ research-skills/
 
 ## 설계 원칙
 
+새 skill 은 [docs/design-principles.md](docs/design-principles.md) 의 7가지 질문
+(Purpose · I/O · Workflow/State · Constraints · Delegation · Evaluation · Feedback)에
+답한 뒤에 쓴다. 저장소 전체에 걸친 규칙은 다음 다섯 가지다.
+
 - **공통 지침은 하나, 환경별 차이는 설치 방법에만.** 모델이 달라 문구는 달라져도 절차와 저장 규칙은 같다.
 - **연구 주제에 종속되지 않는다.** 특정 생물학 프로젝트·OS·절대경로를 skill 에 적지 않는다.
   프로젝트별 차이는 `.research-skills.yml` 한 곳에 모은다.
