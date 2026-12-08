@@ -160,7 +160,64 @@ Claude Code 플러그인(`claude plugin install`)으로 설치하면 Claude Code
 
 ---
 
-## 5. 자주 쓰는 확인 명령
+## 5. branch 로 작업하기
+
+규칙: **main = 지금 바로 써도 되는 완성본.** 확인이 필요한 작업은 branch 에서 하고, 완성되면 main 에 합친다.
+오타 · README 한 줄 같은 작은 수정은 main 에서 바로 해도 된다 — 문제가 생기면 revert.
+
+| 상황 | 어디서 |
+|---|---|
+| 새 skill, SKILL.md 형식 변경, rwrap.py 수정, 며칠 걸리는 작업 | branch |
+| 오타, 문구 한두 줄, 링크 수정 | main |
+
+```bash
+cd ~/research-skills
+
+# 1) branch 만들기 — 최신 main 에서 출발한다
+git switch main
+git pull
+git switch -c literature-skill          # 새 branch 를 만들고 그리로 옮겨 간다
+
+# 2) 작업 — 중간 commit · push 는 branch 에만 올라간다. main 은 그대로
+git add .
+git commit -m "literature-review skill 초안"
+git push -u origin literature-skill     # 첫 push 만 -u. 다음부터는 git push
+
+# 3) 완성 확인 — 예시가 오류 없이 빌드되고, 슬라이드를 직접 열어 봤다
+cd skills/daily-research-wrapup/examples/sample-project
+python ../../scripts/rwrap.py build 2026-11-30_2026-12-06_1W
+cd ~/research-skills
+
+# 4) main 에 합치기
+git switch main
+git pull                                # 그사이 main 에 바뀐 게 있으면 먼저 받는다
+git merge literature-skill
+git push                                # 이제 연구 서버에서 git pull 하면 완성본이 온다
+
+# 5) 다 쓴 branch 지우기
+git branch -d literature-skill          # 내 컴퓨터에서
+git push origin --delete literature-skill   # GitHub 에서
+```
+
+- `git switch -c 이름` = branch 를 만들면서 옮겨 간다. 이미 있는 branch 로 옮길 때는 `-c` 없이 `git switch 이름`
+- 지금 어느 branch 인지 = `git branch` → `*` 표시가 현재 branch
+- 4) 에서 같은 줄을 main 과 branch 가 서로 다르게 고쳤으면 충돌이 난다 → git 이 그 파일에 양쪽 내용을 표시해 두니 골라서 고치고 `git add` · `git commit`
+
+### main 에 올린 게 별로일 때 — 되돌리기
+
+```bash
+git log --oneline                       # 되돌릴 commit 번호 확인
+git revert 661682d                      # 그 commit 을 취소하는 새 commit 을 만든다
+git push
+```
+
+- `revert` = 기록은 남기고 취소 commit 을 하나 더 쌓는다 → push 한 뒤에도 안전
+- `reset` 은 기록 자체를 잘라낸다 → push 한 뒤에는 쓰지 않는다. 다른 곳에서 이미 pull 했으면 기록이 꼬인다
+- 파일 하나만 예전으로: `git restore --source=661682d -- skills/daily-research-wrapup/SKILL.md`
+
+---
+
+## 6. 자주 쓰는 확인 명령
 
 | 명령 | 답해 주는 것 |
 |---|---|
@@ -170,3 +227,5 @@ Claude Code 플러그인(`claude plugin install`)으로 설치하면 Claude Code
 | `git remote -v` | 어느 GitHub 저장소에 연결돼 있나 |
 | `git diff` | 아직 `add` 안 한 변경 내용 |
 | `git show <커밋>` | 그 커밋이 정확히 뭘 바꿨나 |
+| `git branch` | branch 목록, `*` = 지금 있는 branch |
+| `git log --oneline --graph --all` | branch 가 갈라지고 합쳐진 모양 |

@@ -1,11 +1,11 @@
 # research-skills
 
-생물정보 연구용 **연구 운영 절차** 모음 → Markdown skill 로 표준화
+연구 워크플로우를 재사용 가능한 Markdown skill 로 표준화한 저장소.
 
-- 대상: 주제 바뀌어도 그대로 쓰는 절차 (scRNA · ATAC · long-read 무관)
-- 범위: 분석 방법 X, 연구 매듭 & 축적 절차 O
-- 환경: Claude Code · Claude Science · Codex 등 → 같은 절차 & 같은 출력 형식
-- 목표: 연구 더 많이 X, 매일 명확한 결론 & 결과물 도출
+- 다루는 것: 연구를 정리하고 쌓는 절차 — 분석 방법은 다루지 않음
+- 적용 범위: 연구 주제와 무관 — scRNA · ATAC · long-read 어디서나 같은 절차
+- 사용 환경: Claude Code · Claude Science · Codex 등 → 같은 절차, 같은 출력 형식
+- 목표: 연구를 더 많이 X → 매일 명확한 결론 & 결과물 남기기
 
 ```
 Exploration → Analysis → Conclusion → Documentation → Knowledge accumulation
@@ -65,7 +65,8 @@ research-skills/
 ├── docs/        설치 · git 운영 · 테스트 · 설계 원칙
 ├── .claude-plugin/   Claude Code 플러그인 설정
 ├── templates/   공통 설정 템플릿 research-skills.example.yml
-└── install.sh   직접 연결용 설치 스크립트
+├── install.sh   직접 연결용 설치 스크립트
+└── CLAUDE.md    이 저장소를 고칠 때 AI 가 따르는 규칙
 ```
 
 ## 원칙
