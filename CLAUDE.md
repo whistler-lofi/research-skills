@@ -13,15 +13,47 @@
 - SKILL.md 에는 괄호 X → 쉼표 · `—` · `→` 로 대신
 - 목적 · 의의를 부풀리는 문장 X. "이 파일 하나만 읽으면…" 같은 문구 X
 
-## 폴더 역할
+## 이름 · 구조 — 널리 쓰는 관례 따르기
 
-| 폴더 | 두는 것 |
+- 폴더 · 파일 이름은 GitHub 오픈소스에서 많이 쓰는 이름을 쓴다 → 처음 보는 사람도 역할을 짐작할 수 있게
+- 새 이름을 지어내기 전에 아래 표에 맞는 게 있는지 먼저 본다
+- 이름은 영어 소문자. 여러 단어는 `-` 로 잇는다 — 예: `daily-research-wrapup`, `research-skills.example.yml`
+  - 예외: 대문자가 관례인 파일 → `README.md` · `LICENSE` · `CLAUDE.md` · `SKILL.md` · `CHANGELOG.md`
+  - 예외: 코드가 import 하는 Python 파일 → `_` 로 잇는다
+- 예시 · 양식 파일은 `.example` 를 붙인다 — 예: `research-skills.example.yml`
+
+**GitHub 이 특별히 알아보는 이름** — 웹에서 자동으로 보여 주거나 기능이 붙는다
+
+| 이름 | 뜻 |
 |---|---|
-| `skills/` | AI 가 실행하는 skill — SKILL.md + scripts · templates · examples |
-| `guides/` | 사람이 읽는 자료. md 기준, 원본 docx · pptx 함께 보관 |
-| `docs/` | 이 저장소 사용법 — 설치 · git 운영 · 테스트 · 설계 원칙 |
-| `templates/` | 여러 skill 이 같이 쓰는 템플릿 — `research-skills.example.yml` |
-| `assets/` | 다른 파일이 가져다 쓰는 재료 — 필요해지면 만든다 |
+| `README.md` | 저장소 첫 화면에 보이는 소개 |
+| `LICENSE` | 사용 조건. GitHub 이 라이선스 종류를 표시 |
+| `.gitignore` | git 이 무시할 파일 목록 |
+| `CHANGELOG.md` | 버전별 변경 기록 — 필요해지면 만든다 |
+| `CONTRIBUTING.md` | 다른 사람이 기여하는 방법 — 공개 협업할 때 |
+| `.github/` | GitHub 설정 — 이슈 양식 `ISSUE_TEMPLATE/`, 자동 실행 `workflows/` 등 |
+
+**관례로 널리 쓰는 폴더 이름** — GitHub 기능은 아니지만 대부분 같은 뜻으로 읽는다
+
+| 폴더 | 뜻 | 이 저장소 |
+|---|---|---|
+| `docs/` | 사용법 · 설계 문서 | 설치 · git 운영 · 테스트 · 설계 원칙 |
+| `templates/` | 복사해서 출발점으로 쓰는 양식 | 맨 위 = 여러 skill 공통, `skills/<이름>/templates/` = 그 skill 전용 |
+| `examples/` | 동작을 보여 주는 예시 · 테스트 입력 | `skills/<이름>/examples/sample-project/` |
+| `scripts/` | 실행하는 스크립트 | `skills/<이름>/scripts/rwrap.py` |
+| `assets/` | 다른 파일이 가져다 쓰는 그림 · 데이터 재료 | 아직 없음. 기록용 그림 사본은 `daily/.../assets/` |
+| `tests/` | 자동 테스트 코드 | 아직 없음 |
+| `src/` | 패키지 소스 코드 | 쓰지 않음 |
+
+**이 저장소에서 정한 것** — 관례가 아니라 이 저장소의 약속
+
+| 이름 | 뜻 |
+|---|---|
+| `skills/` | AI 가 실행하는 skill. 폴더 1개 = skill 1개, 안에 `SKILL.md` |
+| `guides/` | 사람이 읽는 연구 팁 · 학습 자료. md 기준, 원본 docx · pptx 함께 |
+| `CLAUDE.md` | Claude Code 가 읽는 작업 규칙 |
+| `.claude-plugin/` | Claude Code 플러그인 설정 |
+| `.research-skills.yml` | 연구 프로젝트 쪽 공통 설정. 저장소에는 양식만 |
 
 ## skill 을 고칠 때
 
