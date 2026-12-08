@@ -47,7 +47,11 @@ cd ~/research-skills
 하는 일 두 가지:
 
 1. `<project>/.claude/skills/daily-research-wrapup` 생성 (심링크 또는 복사). 이미 있으면 건너뛴다.
-2. `<project>/.research-skills.yml` 생성 (없을 때만). 값은 프로젝트에 맞게 고친다.
+2. 설정 파일 확인. 프로젝트 폴더나 그 위 어딘가에 `.research-skills.yml` 이 있으면 그대로 쓰고,
+   없으면 **프로젝트의 상위 폴더**에 공통 설정을 만든다.
+   예: `./install.sh /home/user/project/projectA` → `/home/user/project/.research-skills.yml`.
+   그 아래 projectB · projectC 도 같은 설정을 쓴다. 프로젝트별로 다르게 할 키만
+   `projectA/.research-skills.yml` 에 따로 적는다 — 가까운 파일이 이긴다.
 
 확인:
 
@@ -83,11 +87,11 @@ python .claude/skills/daily-research-wrapup/scripts/rwrap.py path
 
 | 명령 | 필요한 것 |
 |---|---|
-| `rwrap.py path` / `init` / `check` | 표준 라이브러리만 |
-| `rwrap.py build` | `python-pptx`, `Pillow` |
+| `rwrap.py path` / `init` / `check` | 설정 파일이 있으면 `PyYAML`, 없으면 표준 라이브러리만 |
+| `rwrap.py build` | `python-pptx`, `Pillow` + 위와 같음 |
 
 ```bash
-pip install python-pptx Pillow
+pip install pyyaml python-pptx Pillow
 ```
 
 한글 글꼴은 **pptx 를 여는 쪽**에 있어야 한다. 빌드하는 서버에는 없어도 된다

@@ -14,8 +14,9 @@ md 가 원본이고 pptx 는 생성물이다. pptx 를 직접 고치지 않는�
 DATE    = YYYY-MM-DD
 TARGET  = md 파일 경로 | 주 ID(2026-11-30_2026-12-06_1W) | YYYY-MM-DD | 생략 시 오늘
 
-설정: 현재 폴더부터 위로 올라가며 .research-skills.yml 을 찾는다. 없으면 기본값을 쓴다.
-의존성: python-pptx, Pillow (build 에만 필요)
+설정: 현재 폴더부터 위로 올라가며 찾은 .research-skills.yml 을 모두 읽는다. 가까운 파일이 이긴다.
+루트: 위로 올라가며 처음 만나는 .claude/ 또는 .research-skills.yml 이 있는 폴더 → daily/ 위치
+의존성: PyYAML — 설정 파일이 있을 때, python-pptx · Pillow — build 에만
 """
 import sys, os, re, math, datetime as dt
 
@@ -23,38 +24,110 @@ import sys, os, re, math, datetime as dt
 
 DEFAULTS = {
     "log_dir": "daily",        # 프로젝트 루트 기준 기록 폴더
-    "source_root": "",         # '출처' 필드에 적는 산출물 루트 (문서용, 검증에는 쓰지 않는다)
+    "source_root": "",         # '출처' 필드에 적는 산출물 루트 — 안내용, 검증에는 쓰지 않는다
     "font": "맑은 고딕",
     "accent": "2E7DB8",
     "slide_w_in": "13.333",
     "slide_h_in": "7.5",
 }
+DEFAULT_CATEGORIES = ["analysis", "literature", "planning", "other"]   # 세부종류 목록 없음 = 자유 입력
 CONFIG_NAME = ".research-skills.yml"
 
 
+def parse_categories(spec, where):
+    """설정의 categories → 종류 이름 목록, {종류 소문자: 세부종류 목록}, {이름: 설명}.
+
+    categories:
+      analysis:
+        description: 내 데이터를 직접 돌려서 답했다
+        subcategories:
+          QC: 세포 · 유전자 필터링
+          RNA: RNA 데이터만 사용
+      literature: 남이 쓴 자료를 읽고 답했다     ← 설명만 있어도 된다
+      other:                                    ← 이름만 있어도 된다
+
+    목록 형태 `categories: [analysis, literature]` 도 받는다.
+    """
+    def bad(msg):
+        sys.exit("%s — categories %s" % (where, msg))
+    names, subs, desc = [], {}, {}
+    if isinstance(spec, list):
+        names = [str(x) for x in spec]
+    elif isinstance(spec, dict):
+        for name, body in spec.items():
+            name = str(name); names.append(name)
+            if body is None:
+                continue
+            if isinstance(body, str):
+                desc[name] = body; continue
+            if not isinstance(body, dict):
+                bad("'%s' 는 설명 문자열이나 description · subcategories 를 가진 항목이어야 한다" % name)
+            if body.get("description"):
+                desc[name] = str(body["description"])
+            sc = body.get("subcategories")
+            if sc is None:
+                continue
+            if isinstance(sc, dict):
+                subs[name.lower()] = [str(k) for k in sc]
+                for k, v in sc.items():
+                    if v:
+                        desc["%s/%s" % (name, k)] = str(v)
+            elif isinstance(sc, list):
+                subs[name.lower()] = [str(k) for k in sc]
+            else:
+                bad("'%s' 의 subcategories 는 '이름: 설명' 목록이어야 한다" % name)
+    else:
+        bad("는 종류 이름 목록이어야 한다")
+    if not names:
+        bad("가 비었다")
+    return names, subs, desc
+
+
 def load_config(start=None):
-    """CONFIG_NAME 을 위로 올라가며 찾는다. flat 한 'key: value' 만 읽는다 (PyYAML 불필요)."""
+    """설정 · 프로젝트 루트를 정한다.
+
+    설정: 현재 폴더부터 위로 올라가며 찾은 .research-skills.yml 을 모두 읽는다.
+          같은 키는 가까운 파일이 이긴다 → 공통 설정은 상위 폴더 하나, 프로젝트별 차이만 프로젝트 안에.
+    루트: 위로 올라가며 처음 만나는 '.claude/' 또는 '.research-skills.yml' 이 있는 폴더.
+          install.sh 가 프로젝트마다 .claude/ 를 만들므로 daily/ 는 프로젝트별로 쌓인다.
+    """
     cfg = dict(DEFAULTS)
-    cfg["_root"] = os.path.abspath(start or os.getcwd())
-    d = os.path.abspath(start or os.getcwd())
+    cfg["categories"], cfg["subcategories"], cfg["descriptions"] = list(DEFAULT_CATEGORIES), {}, {}
+    here = os.path.abspath(start or os.getcwd())
+    found, root, d = [], None, here
     while True:
+        if root is None and (os.path.isdir(os.path.join(d, ".claude"))
+                             or os.path.exists(os.path.join(d, CONFIG_NAME))):
+            root = d
         p = os.path.join(d, CONFIG_NAME)
         if os.path.exists(p):
-            for ln in open(p, encoding="utf-8"):
-                ln = ln.split("#", 1)[0].strip()
-                if not ln or ":" not in ln:
-                    continue
-                k, v = ln.split(":", 1)
-                k, v = k.strip(), v.strip().strip("'\"")
-                if k in DEFAULTS:
-                    cfg[k] = v
-            cfg["_root"] = d
-            cfg["_config_path"] = p
-            return cfg
+            found.append(p)
         parent = os.path.dirname(d)
         if parent == d:
-            return cfg          # 못 찾으면 기본값 + 현재 폴더를 루트로
+            break
         d = parent
+    cfg["_root"] = root or here
+    cfg["_config_paths"] = list(reversed(found))        # 먼 것 → 가까운 것 순서로 덮어쓴다
+    if not found:
+        return cfg
+    try:
+        import yaml
+    except ImportError:
+        sys.exit("%s 를 읽으려면 PyYAML 이 필요하다 — pip install pyyaml" % found[0])
+    for p in cfg["_config_paths"]:
+        try:
+            data = yaml.safe_load(open(p, encoding="utf-8")) or {}
+        except yaml.YAMLError as e:
+            sys.exit("%s 를 YAML 로 읽지 못했다:\n%s" % (p, e))
+        if not isinstance(data, dict):
+            sys.exit("%s — 맨 위는 '키: 값' 목록이어야 한다" % p)
+        for k in DEFAULTS:
+            if data.get(k) is not None:
+                cfg[k] = str(data[k])
+        if data.get("categories") is not None:
+            cfg["categories"], cfg["subcategories"], cfg["descriptions"] = \
+                parse_categories(data["categories"], p)
+    return cfg
 
 
 def log_root(cfg):
@@ -106,37 +179,72 @@ def resolve_target(cfg, target):
 
 
 # ---------------------------------------------------------------- 파싱
+#
+#   ## YYYY-MM-DD            하루
+#   ### 질문 1: ...          하루에 1개 이상
+#   - 종류 / 세부종류 / 한 일 / 요약 / 도구/환경 / 스크립트 경로
+#   #### 시도 1: ...         질문마다 0개 이상
+#   - 결론 / 해석 / 다음 할 일 / 출처 / 그림 / 표
 
-DAY_FIELDS = ["질문", "한 일", "결론", "해석", "다음 수", "출처"]   # 전부 필수
-DAY_OPTIONAL = ["그림"]
-TRY_FIELDS = ["한 것", "결과", "그림"]                              # 전부 필수
-ALL_KEYS = set(DAY_FIELDS + DAY_OPTIONAL + TRY_FIELDS)
+Q_FIELDS = ["종류", "한 일", "요약"]                      # 필수
+Q_OPTIONAL = ["세부종류", "도구/환경", "스크립트 경로"]
+TRY_FIELDS = ["결론", "해석", "다음 할 일", "출처"]          # 필수
+TRY_OPTIONAL = ["그림", "표"]
+ALIASES = {"도구/가상환경": "도구/환경", "도구": "도구/환경", "환경": "도구/환경",
+           "script path": "스크립트 경로", "script": "스크립트 경로", "스크립트": "스크립트 경로",
+           "다음 수": "다음 할 일",
+           "type": "종류", "유형": "종류", "카테고리": "종류", "category": "종류",
+           "table": "표", "csv": "표",
+           "subtype": "세부종류", "세부 종류": "세부종류", "subtypes": "세부종류",
+           "subcategory": "세부종류", "subcategories": "세부종류"}
+ALL_KEYS = set(Q_FIELDS + Q_OPTIONAL + TRY_FIELDS + TRY_OPTIONAL)
+
+
+def categories(cfg):
+    return cfg.get("categories") or list(DEFAULT_CATEGORIES)
 
 RE_DAY = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s*$")
-RE_TRY = re.compile(r"^###\s*시도\s*[:：]\s*(.+?)\s*$")
+RE_Q = re.compile(r"^###\s*질문\s*\d*\s*[:：]\s*(.+?)\s*$")
+RE_TRY = re.compile(r"^####\s*시도\s*\d*\s*[:：]\s*(.+?)\s*$")
 RE_KV = re.compile(r"^-\s*([^:：]+?)\s*[:：]\s*(.*)$")
 
 
-def parse(path):
+def norm_key(k):
+    k = re.sub(r"\s*/\s*", "/", k.strip())
+    return ALIASES.get(k, ALIASES.get(k.lower(), k if k in ALL_KEYS else k.lower()))
+
+
+def split_multi(v):
+    return [x.strip() for x in str(v).split(",") if x.strip()]
+
+
+def parse(path, cats=None, subcats=None):
     if not os.path.exists(path):
-        sys.exit("없음: %s   (먼저 `rwrap.py init` 로 만든다)" % path)
-    days, day, cur, last = [], None, None, None
+        sys.exit("없음: %s   — 먼저 `rwrap.py init` 로 만든다" % path)
+    days, day, q, cur, last = [], None, None, None, None
     for no, ln in enumerate(open(path, encoding="utf-8"), 1):
         m = RE_DAY.match(ln)
         if m:
-            day = {"date": m.group(1), "시도": [], "_line": no}
-            days.append(day); cur, last = day, None
+            day = {"date": m.group(1), "질문": [], "_line": no}
+            days.append(day); q, cur, last = None, None, None
+            continue
+        m = RE_Q.match(ln)
+        if m:
+            if day is None:
+                sys.exit("%s:%d  '### 질문:' 가 '## YYYY-MM-DD' 보다 먼저 나왔다" % (path, no))
+            q = {"질문": m.group(1), "시도": [], "_line": no}
+            day["질문"].append(q); cur, last = q, None
             continue
         m = RE_TRY.match(ln)
         if m:
-            if day is None:
-                sys.exit("%s:%d  '### 시도:' 가 '## YYYY-MM-DD' 보다 먼저 나왔다" % (path, no))
+            if q is None:
+                sys.exit("%s:%d  '#### 시도:' 가 '### 질문:' 보다 먼저 나왔다" % (path, no))
             t = {"name": m.group(1), "_line": no}
-            day["시도"].append(t); cur, last = t, None
+            q["시도"].append(t); cur, last = t, None
             continue
         m = RE_KV.match(ln)
         if m and cur is not None:
-            k = m.group(1).strip()
+            k = norm_key(m.group(1))
             if k in ALL_KEYS:
                 cur[k] = m.group(2).strip(); last = k
                 continue
@@ -145,17 +253,47 @@ def parse(path):
 
     errs = []
     for d in days:
-        for f in DAY_FIELDS:
-            if not d.get(f):
-                errs.append("[%s] 하루 필드 '%s' 가 비었다 (%s:%d)" % (d["date"], f, path, d["_line"]))
-        for t in d["시도"]:
-            for f in TRY_FIELDS:
-                if not t.get(f):
-                    errs.append("[%s/시도 %s] 필드 '%s' 가 비었다 (%s:%d)"
-                                % (d["date"], t["name"], f, path, t["_line"]))
+        if not d["질문"]:
+            errs.append("[%s] 질문이 없다 (%s:%d)" % (d["date"], path, d["_line"]))
+        for j, q in enumerate(d["질문"], 1):
+            for f in Q_FIELDS:
+                if not q.get(f):
+                    errs.append("[%s/질문 %d] 필드 '%s' 가 비었다 (%s:%d)" % (d["date"], j, f, path, q["_line"]))
+            if cats and q.get("종류"):
+                hit = [c for c in cats if c.lower() == q["종류"].lower()]
+                if hit:
+                    q["종류"] = hit[0]                # 대소문자는 설정 목록 표기로 맞춘다
+                else:
+                    errs.append("[%s/질문 %d] 종류 '%s' 는 목록에 없다 — %s 중 하나 (%s:%d)"
+                                % (d["date"], j, q["종류"], " · ".join(cats), path, q["_line"]))
+            # 세부종류: 쉼표로 여러 개. 설정에 그 종류의 목록이 있으면 목록 안에서만
+            q["_sub"] = split_multi(q.get("세부종류", ""))
+            allowed = (subcats or {}).get(q.get("종류", "").lower())
+            if allowed:
+                fixed = []
+                for v in q["_sub"]:
+                    hit = [a for a in allowed if a.lower() == v.lower()]
+                    if hit:
+                        fixed.append(hit[0])
+                    else:
+                        errs.append("[%s/질문 %d] 세부종류 '%s' 는 %s 목록에 없다 — %s 중에서 (%s:%d)"
+                                    % (d["date"], j, v, q["종류"], " · ".join(allowed), path, q["_line"]))
+                q["_sub"] = fixed
+            if q["_sub"]:
+                q["세부종류"] = ", ".join(q["_sub"])
+            for i, t in enumerate(q["시도"], 1):
+                for f in TRY_FIELDS:
+                    if not t.get(f):
+                        errs.append("[%s/질문 %d/시도 %d] 필드 '%s' 가 비었다 (%s:%d)"
+                                    % (d["date"], j, i, f, path, t["_line"]))
     if errs:
         sys.exit("\n".join(errs) + "\n— SKILL.md '기록 형식' 절을 지킬 것")
     return days
+
+
+def counts(days):
+    qs = [q for d in days for q in d["질문"]]
+    return len(days), len(qs), sum(len(q["시도"]) for q in qs)
 
 
 # ---------------------------------------------------------------- 빌드
@@ -165,9 +303,10 @@ def build(path, cfg):
     from pptx.util import Inches, Pt, Emu
     from pptx.dml.color import RGBColor
     from pptx.enum.text import PP_ALIGN
+    from pptx.enum.shapes import MSO_CONNECTOR
     from PIL import Image
 
-    days = parse(path)
+    days = parse(path, categories(cfg), cfg.get("subcategories"))
     if not days:
         sys.exit("%s 에 '## YYYY-MM-DD' 블록이 없다" % path)
 
@@ -175,8 +314,12 @@ def build(path, cfg):
     FONT = cfg["font"]
     INK, GREY = RGBColor(0x22, 0x22, 0x22), RGBColor(0x88, 0x88, 0x88)
     ACCENT = RGBColor.from_string(cfg["accent"].replace("#", ""))
+    KIND = RGBColor(0xA6, 0x38, 0x2B)       # 종류: 적갈색 bold
+    SUBKIND = RGBColor(0xB8, 0x8A, 0x84)    # 세부종류: 채도 낮은 붉은색
+    X_KIND, X_SUB, X_SUM = 1.05, 2.3, 4.4   # 색인 열 위치: 날짜 | 종류 | 세부종류 | 요약
     W, H = float(cfg["slide_w_in"]), float(cfg["slide_h_in"])
     MARGIN, BOTTOM = 0.6, H - 0.65
+    BUMP = 2                      # 모든 글자 크기에 더하는 값, pt
 
     def tb(slide, x, y, w, h, text, size, bold=False, color=INK, align=PP_ALIGN.LEFT, space=4):
         box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
@@ -185,120 +328,200 @@ def build(path, cfg):
             p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
             p.alignment = align; p.space_after = Pt(space)
             r = p.add_run(); r.text = line
-            r.font.name = FONT; r.font.size = Pt(size); r.font.bold = bold
+            r.font.name = FONT; r.font.size = Pt(size + BUMP); r.font.bold = bold
             r.font.color.rgb = color
         return box
 
     def est_lines(text, width_in, size):
-        """한글 한 글자 폭을 글자크기와 같게 보고 줄 수를 어림한다 (영문은 과대추정 = 안전)."""
-        per = max(8, int(width_in * 72 / size))
+        """한글 한 글자 폭을 글자크기와 같게 보고 줄 수를 어림한다. 영문은 과대추정 = 안전."""
+        per = max(8, int(width_in * 72 / (size + BUMP)))
         return sum(max(1, math.ceil(len(s) / per)) for s in str(text).split("\n"))
 
     def block_h(text, w, size):
-        return 0.21 + est_lines(text, w - 0.1, size) * size * 1.45 / 72 + 0.22
+        return 0.23 + est_lines(text, w - 0.1, size) * (size + BUMP) * 1.45 / 72 + 0.22
 
     def label_block(slide, x, y, w, label, body, size, bold=False, color=INK):
         tb(slide, x, y, w, 0.22, label, 8.5, color=GREY, space=0)
-        tb(slide, x, y + 0.21, w, 0.1, body, size, bold=bold, color=color, space=2)
+        tb(slide, x, y + 0.23, w, 0.1, body, size, bold=bold, color=color, space=2)
         return y + block_h(body, w, size)
 
-    def fit_size(blocks, w, avail):
-        for size in (11, 10.5, 10, 9.5, 9, 8.5, 8, 7.5, 7):
+    def fit_size(blocks, w, avail, start=11):
+        for size in (14, 13, 12, 11, 10.5, 10, 9.5, 9, 8.5, 8, 7.5, 7):
+            if size > start:
+                continue
             if sum(block_h(b[1], w, size) for b in blocks) <= avail:
                 return size
         return 7
 
-    def resolve_img(val):
-        if not val or val.strip() == "없음":
-            return None
-        p = val if os.path.isabs(val) else os.path.join(HERE, val)
-        return p if os.path.exists(p) else val          # 없으면 원문을 돌려줘 경고로 찍는다
-
     def put_image(slide, val, x, y, max_w, max_h):
-        p = resolve_img(val)
-        if p is None:
-            tb(slide, x, y, max_w, 0.3, "(그림 없음)", 10, color=GREY); return
-        if not os.path.isabs(p) or not os.path.exists(p):
-            tb(slide, x, y, max_w, 0.3, "(그림 파일을 못 찾았다: %s)" % val, 10, color=GREY); return
+        if not val or val.strip() == "없음":
+            tb(slide, x, y, max_w, 0.3, "그림 없음", 10, color=GREY); return
+        p = val if os.path.isabs(val) else os.path.join(HERE, val)
+        if not os.path.exists(p):
+            tb(slide, x, y, max_w, 0.3, "그림 파일을 못 찾았다: %s" % val, 10, color=GREY); return
         iw, ih = Image.open(p).size
         sc = min(max_w / iw, max_h / ih)
         slide.shapes.add_picture(p, Inches(x + (max_w - iw * sc) / 2),
                                  Inches(y + (max_h - ih * sc) / 2),
                                  width=Inches(iw * sc), height=Inches(ih * sc))
 
+    def rule(slide, y):
+        """제목 아래 가로선. 검정 1pt, 슬라이드 좌우 0.35in 안쪽."""
+        ln = slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(0.35), Inches(y), Inches(W - 0.35), Inches(y))
+        ln.line.color.rgb = RGBColor(0, 0, 0); ln.line.width = Pt(1)
+
+    def footer(slide, text):
+        tb(slide, MARGIN, H - 0.48, W - 2 * MARGIN, 0.3, text, 8, color=GREY)
+
+    def blocks_at(slide, blocks, x, y, w, start=11):
+        size = fit_size(blocks, w, BOTTOM - y, start)
+        for lab, body, bold, col in blocks:
+            y = label_block(slide, x, y, w, lab, body, size, bold=bold, color=col)
+
+    TABLE_ROWS = 12                  # 표 한 장에 넣는 최대 행 수, 넘으면 다음 장으로
+
+    def read_table(val):
+        """csv · tsv → 행 목록. 못 읽으면 사람이 읽을 메시지를 돌려준다."""
+        import csv
+        p = val if os.path.isabs(val) else os.path.join(HERE, val)
+        if not os.path.exists(p):
+            return "표 파일을 못 찾았다: %s" % val
+        delim = "\t" if p.lower().endswith((".tsv", ".txt")) else ","
+        with open(p, encoding="utf-8-sig", newline="") as f:
+            rows = [r for r in csv.reader(f, delimiter=delim) if any(c.strip() for c in r)]
+        if not rows:
+            return "표 파일이 비었다: %s" % val
+        n = max(len(r) for r in rows)
+        return [r + [""] * (n - len(r)) for r in rows]
+
+    def put_table(slide, header, body, x, y, w, max_h):
+        ncol = len(header)
+        size = 12 if ncol <= 6 else 10 if ncol <= 9 else 8
+        row_h = (size + BUMP) * 1.9 / 72
+        h = min(max_h, row_h * (len(body) + 1))
+        shp = slide.shapes.add_table(len(body) + 1, ncol, Inches(x), Inches(y), Inches(w), Inches(h))
+        tbl = shp.table
+        # 열 너비: 각 열의 가장 긴 글자 수에 비례, 너무 좁거나 넓지 않게
+        lens = [max(3, min(30, max(len(str(r[c])) for r in [header] + body))) for c in range(ncol)]
+        for c in range(ncol):
+            tbl.columns[c].width = Inches(w * lens[c] / sum(lens))
+        for r in range(len(body) + 1):
+            tbl.rows[r].height = Inches(row_h)
+            for c in range(ncol):
+                cell = tbl.cell(r, c)
+                cell.text = str((header if r == 0 else body[r - 1])[c])
+                cell.margin_top = cell.margin_bottom = Inches(0.03)
+                cell.fill.solid()
+                cell.fill.fore_color.rgb = RGBColor(0xE8, 0xEE, 0xF4) if r == 0 else RGBColor(0xFF, 0xFF, 0xFF)
+                for para in cell.text_frame.paragraphs:
+                    for run in para.runs:
+                        run.font.name = FONT; run.font.size = Pt(size + BUMP)
+                        run.font.bold = (r == 0); run.font.color.rgb = INK
+
     prs = Presentation()
     prs.slide_width = Emu(int(W * 914400)); prs.slide_height = Emu(int(H * 914400))
     blank = prs.slide_layouts[6]
     wid = os.path.splitext(os.path.basename(path))[0]
 
-    # --- 색인: 그 주의 '결론' 만 ---
+    def trial_slide(head, qtitle, ttitle):
+        """시도 장의 공통 머리: 오른쪽 위 표시 · 질문 작게 · 시도 제목 · 가로선. 본문 시작 y 를 돌려준다."""
+        s = prs.slides.add_slide(blank)
+        tb(s, W - 4.0, 0.30, 3.4, 0.3, head, 10, color=GREY, align=PP_ALIGN.RIGHT)
+        tb(s, MARGIN, 0.33, W - 4.6, 0.25, qtitle, 9, color=GREY)
+        tsize = 18 if est_lines(ttitle, W - 4.2, 18) <= 2 else 15
+        tb(s, MARGIN, 0.60, W - 4.2, 0.6, ttitle, tsize, bold=True)
+        top = 0.62 + est_lines(ttitle, W - 4.2, tsize) * (tsize + BUMP) * 1.35 / 72 + 0.3
+        rule(s, top - 0.12)
+        return s, top
+    n_day, n_q, n_try = counts(days)
+
+    # --- 색인: 질문마다 '요약' 1줄 ---
     s = prs.slides.add_slide(blank)
     tb(s, MARGIN, 0.45, W - 2 * MARGIN, 0.6, wid, 22, bold=True)
-    n_try = sum(len(d["시도"]) for d in days)
+    kinds = [q["종류"] for d in days for q in d["질문"]]
+    by_kind = " · ".join("%s %d" % (c, kinds.count(c)) for c in categories(cfg) if c in kinds)
     tb(s, MARGIN, 1.05, W - 2 * MARGIN, 0.3,
-       "%d일치 · 시도 %d개" % (len(days), n_try), 10, color=GREY)
-    y = 1.55
+       "%d일 · 질문 %d개 · 시도 %d개   |   %s" % (n_day, n_q, n_try, by_kind), 10, color=GREY)
+    rule(s, 1.45)
+    y, full = 1.65, False
     for d in days:
-        hh = max(0.42, block_h(d["결론"], W - 2.1, 10.5) - 0.2)
-        if y + hh > BOTTOM:
-            tb(s, MARGIN, y, W - 2 * MARGIN, 0.3, "… (이어짐)", 9, color=GREY); break
-        tb(s, MARGIN, y, 1.3, 0.3, d["date"][5:], 10.5, color=ACCENT, bold=True)
-        tb(s, MARGIN + 1.25, y, W - 2 * MARGIN - 1.25, 0.3, d["결론"], 10.5)
-        y += hh
+        for j, q in enumerate(d["질문"]):
+            sub = ", ".join(q["_sub"])
+            hh = max(0.42, block_h(q["요약"], W - 2 * MARGIN - X_SUM, 10.5) - 0.2,
+                     block_h(sub, X_SUM - X_SUB - 0.1, 10.5) - 0.2 if sub else 0)
+            if y + hh > BOTTOM:
+                tb(s, MARGIN, y, W - 2 * MARGIN, 0.3, "… 이어짐", 9, color=GREY); full = True; break
+            if j == 0:
+                tb(s, MARGIN, y, X_KIND, 0.3, d["date"][5:], 10.5, color=ACCENT, bold=True)
+            tb(s, MARGIN + X_KIND, y, X_SUB - X_KIND, 0.3, q["종류"], 10.5, color=KIND, bold=True)
+            if sub:
+                tb(s, MARGIN + X_SUB, y, X_SUM - X_SUB - 0.1, 0.3, sub, 10.5, color=SUBKIND, bold=True)
+            tb(s, MARGIN + X_SUM, y, W - 2 * MARGIN - X_SUM, 0.3, q["요약"], 10.5)
+            y += hh
+        if full:
+            break
 
     for d in days:
-        # --- 하루 요약 1장 ---
+      for j, q in enumerate(d["질문"], 1):
+        qtag = "질문%d" % j
+        qtitle = "%s : %s" % (qtag, q["질문"])
+
+        # --- 질문 1장: 질문 · 종류 | 세부종류 · 한 일 · 요약 · 도구/환경 · 스크립트 경로 ---
         s = prs.slides.add_slide(blank)
-        tb(s, W - 3.2, 0.30, 2.6, 0.3, d["date"], 10, color=GREY, align=PP_ALIGN.RIGHT)
-        tsize = 20 if len(d["질문"]) <= 42 else 17
-        tb(s, MARGIN, 0.40, W - 3.3, 0.7, d["질문"], tsize, bold=True)
-        top = 0.40 + est_lines(d["질문"], W - 3.3, tsize) * tsize * 1.35 / 72 + 0.22
+        tb(s, W - 3.6, 0.30, 3.0, 0.3, "%s · %s · %s" % (d["date"], qtag, q["종류"]), 10, color=GREY, align=PP_ALIGN.RIGHT)
+        tsize = 18 if est_lines(qtitle, W - 3.3, 18) <= 2 else 15
+        tb(s, MARGIN, 0.40, W - 3.3, 0.7, qtitle, tsize, bold=True)
+        top = 0.40 + est_lines(qtitle, W - 3.3, tsize) * (tsize + BUMP) * 1.35 / 72 + 0.3
+        rule(s, top - 0.12)
+        # 종류 | 세부종류 를 한 줄에 나란히
+        label_block(s, MARGIN, top, 2.4, "종류", q["종류"], 13, bold=True, color=KIND)
+        if q.get("세부종류"):
+            label_block(s, MARGIN + 2.8, top, W - 2 * MARGIN - 2.8, "세부종류", q["세부종류"], 13, bold=True, color=SUBKIND)
+        top += block_h(q["종류"], 2.4, 13)
+        blocks = [("한 일", q["한 일"], False, INK), ("요약", q["요약"], True, ACCENT)]
+        for k in Q_OPTIONAL:
+            if k != "세부종류" and q.get(k):
+                blocks.append((k, q[k], False, INK))
+        if q["시도"]:
+            blocks.append(("시도", "\n".join("%d. %s" % (i, t["name"]) for i, t in enumerate(q["시도"], 1)), False, INK))
+        blocks_at(s, blocks, MARGIN, top, W - 2 * MARGIN, start=13)
 
-        img = d.get("그림")
-        if (not img or img.strip() == "없음") and len(d["시도"]) == 1:
-            img = d["시도"][0]["그림"]                 # 시도가 하나면 그 그림을 요약 장에 쓴다
-        has_img = bool(img) and img.strip() != "없음"
+        # --- 시도: 표가 있으면 표 장 → 결론 장, 없으면 결론 장 1장 ---
+        for i, t in enumerate(q["시도"], 1):
+            ttitle = "시도%d : %s" % (i, t["name"])
+            head = "%s · %s · 시도 %d/%d" % (d["date"], qtag, i, len(q["시도"]))
+            src = "출처: %s" % t["출처"]
+            has_tab = t.get("표", "").strip() not in ("", "없음")
 
-        blocks = [("한 일", d["한 일"], False, INK), ("결론", d["결론"], True, ACCENT),
-                  ("해석", d["해석"], False, INK), ("다음 수", d["다음 수"], False, INK)]
-        if has_img:
-            put_image(s, img, MARGIN, top, 7.4, BOTTOM - top)
-            x, w = MARGIN + 7.7, W - MARGIN - 7.7 - MARGIN
-        else:
-            x, w = MARGIN, W - 2 * MARGIN
-        size = fit_size(blocks, w, BOTTOM - top)
-        y = top
-        for lab, body, bold, col in blocks:
-            y = label_block(s, x, y, w, lab, body, size, bold=bold, color=col)
-        tb(s, MARGIN, H - 0.48, W - 2 * MARGIN, 0.3, "출처: %s" % d["출처"], 8, color=GREY)
+            if has_tab:
+                rows = read_table(t["표"])
+                if isinstance(rows, str):              # 못 읽었으면 그 사실을 한 장에 남긴다
+                    s, top = trial_slide(head, qtitle, ttitle)
+                    tb(s, MARGIN, top, W - 2 * MARGIN, 0.3, rows, 11, color=GREY)
+                    footer(s, src)
+                else:
+                    header, body = rows[0], rows[1:]
+                    pages = [body[k:k + TABLE_ROWS] for k in range(0, len(body), TABLE_ROWS)] or [[]]
+                    for pi, chunk in enumerate(pages, 1):
+                        tag = "" if len(pages) == 1 else " · 표 %d/%d" % (pi, len(pages))
+                        s, top = trial_slide(head + tag, qtitle, ttitle)
+                        put_table(s, header, chunk, MARGIN, top, W - 2 * MARGIN, BOTTOM - top)
+                        footer(s, "%s   |   표: %s" % (src, t["표"]))
 
-        # --- 시도 1개당 1장 (시도가 1개뿐이면 요약 장에 이미 들어갔으므로 생략) ---
-        if len(d["시도"]) < 2:
-            continue
-        for i, t in enumerate(d["시도"], 1):
-            s = prs.slides.add_slide(blank)
-            tb(s, W - 3.2, 0.30, 2.6, 0.3, "%s · 시도 %d/%d" % (d["date"], i, len(d["시도"])),
-               10, color=GREY, align=PP_ALIGN.RIGHT)
-            tb(s, MARGIN, 0.33, W - 3.3, 0.25, d["질문"], 9, color=GREY)
-            tsize = 18 if len(t["name"]) <= 46 else 15
-            tb(s, MARGIN, 0.60, W - 3.3, 0.6, t["name"], tsize, bold=True)
-            top = 0.60 + est_lines(t["name"], W - 3.3, tsize) * tsize * 1.35 / 72 + 0.22
-            has = t["그림"].strip() != "없음"
-            blocks = [("한 것", t["한 것"], False, INK), ("결과", t["결과"], True, ACCENT)]
-            if has:
+            # 결론 · 해석 · 다음 할 일 — 표가 있었으면 다음 장에 이어서
+            s, top = trial_slide(head + (" · 이어서" if has_tab else ""), qtitle, ttitle)
+            blocks = [("결론", t["결론"], True, ACCENT), ("해석", t["해석"], False, INK),
+                      ("다음 할 일", t["다음 할 일"], False, INK)]
+            if t.get("그림", "").strip() not in ("", "없음"):
                 put_image(s, t["그림"], MARGIN, top, 7.4, BOTTOM - top)
-                x, w = MARGIN + 7.7, W - MARGIN - 7.7 - MARGIN
+                blocks_at(s, blocks, MARGIN + 7.7, top, W - MARGIN - 7.7 - MARGIN)
             else:
-                x, w = MARGIN, W - 2 * MARGIN
-            size = fit_size(blocks, w, BOTTOM - top)
-            y = top
-            for lab, body, bold, col in blocks:
-                y = label_block(s, x, y, w, lab, body, size, bold=bold, color=col)
-            tb(s, MARGIN, H - 0.48, W - 2 * MARGIN, 0.3, "출처: %s" % d["출처"], 8, color=GREY)
+                blocks_at(s, blocks, MARGIN, top, W - 2 * MARGIN, start=13)
+            footer(s, src)
 
     out = os.path.splitext(path)[0] + ".pptx"
     prs.save(out)
-    print("%s  (%d일 · 시도 %d개 · 슬라이드 %d장)" % (out, len(days), n_try, len(prs.slides._sldIdLst)))
+    print("%s  — %d일 · 질문 %d개 · 시도 %d개 · 슬라이드 %d장" % (out, n_day, n_q, n_try, len(prs.slides._sldIdLst)))
     return out
 
 
@@ -339,8 +562,7 @@ def main(argv):
         init(cfg, dt.date.fromisoformat(arg) if arg else dt.date.today())
     elif cmd == "check":
         p = resolve_target(cfg, arg)
-        days = parse(p)
-        print("%s  OK — %d일 · 시도 %d개" % (p, len(days), sum(len(d["시도"]) for d in days)))
+        print("%s  OK — %d일 · 질문 %d개 · 시도 %d개" % ((p,) + counts(parse(p, categories(cfg), cfg.get("subcategories")))))
     elif cmd == "build":
         build(resolve_target(cfg, arg), cfg)
     else:

@@ -1,0 +1,38 @@
+# daily-research-wrapup 프로젝트 설정 — 표준 YAML. 프로젝트 루트에 .research-skills.yml 로 둔다
+# 이 파일이 있는 폴더가 프로젝트 루트가 된다. 파일이 없으면 전부 기본값, 현재 폴더가 루트
+# 읽으려면 PyYAML 필요 → pip install pyyaml
+
+log_dir: daily                # 주간 기록 md · pptx · assets 를 두는 폴더
+source_root: exploratory/cs   # '출처' 에 적는 산출물 루트. 안내용, 검증에 안 씀
+font: 맑은 고딕                # pptx 글꼴
+accent: "2E7DB8"              # 요약 · 결론 강조색 RRGGBB. 따옴표로 감싼다
+slide_w_in: 13.333            # 슬라이드 크기, 인치, 16:9
+slide_h_in: 7.5
+
+# 종류 · 세부종류
+#   종류 = 그날 질문에 어떻게 답했는가. 질문의 '종류' 필드에 이 이름 중 하나를 적는다
+#   세부종류 = 종류 안에서 무엇을 했는가. 질문의 '세부종류' 필드에 쉼표로 여러 개
+#   subcategories 가 있는 종류 → 그 목록 안에서만 고른다. 없는 종류 → 자유 입력
+#   AI 는 description 과 각 세부종류 설명을 보고 고른다 → 값을 추가하면 설명도 함께 적는다
+#   tool 문서를 읽고 그날 바로 돌려 봤다면 analysis, 읽기만 했으면 literature
+categories:
+  analysis:
+    description: "내 데이터를 직접 돌려서 답했다"
+    subcategories:
+      QC: "세포 · 유전자 필터링, 품질 지표 확인"
+      Clustering: "군집화, resolution 결정"
+      Annotation: "cluster 에 세포형 이름 붙이기"
+      GRN analysis: "유전자 조절 네트워크 추론"
+      RNA: "RNA 데이터만 사용"
+      RNA+ATAC: "RNA 와 ATAC 을 함께 사용"
+  literature:
+    description: "남이 쓴 자료를 읽고 답했다 — 논문 · tool 논문 · 문서 · URL 모두"
+    subcategories:
+      Biology: "생물학적 사실 확인. 예: DATP marker 정의 비교"
+      Method: "분석 방법 · benchmark 논문"
+      Tool: "tool 개발 논문"
+      Docs: "공식 문서 · 튜토리얼 · URL"
+  planning:
+    description: "무엇을 할지 설계 · 계획했다"
+  other:
+    description: "위에 안 맞는 것"

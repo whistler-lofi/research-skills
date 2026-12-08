@@ -1,9 +1,0 @@
-# daily-research-wrapup 프로젝트 설정. 프로젝트 루트에 둔다.
-# 이 파일이 있는 폴더가 '프로젝트 루트'로 쓰인다. 없으면 전부 기본값이고 현재 폴더가 루트다.
-
-log_dir: daily                  # 주간 기록(md/pptx/assets)을 두는 폴더
-source_root: exploratory/cs     # '출처' 필드에 적는 산출물 루트 (문서용 안내)
-font: 맑은 고딕                  # pptx 글꼴
-accent: 2E7DB8                  # '결론'·'결과' 강조색 (RRGGBB)
-slide_w_in: 13.333              # 슬라이드 크기 (16:9)
-slide_h_in: 7.5
