@@ -3,7 +3,8 @@
 """daily-research-start — 하루 연구 시작 돕기.
 
 지난 기록을 읽어 '어디까지 했나' 를 보여 주고, 오늘 계획을 주간 md 에 쓰고, 미해결 목록을 관리한다.
-주간 md 형식 · 설정 · 프로젝트 루트는 daily-research-wrapup 의 rwrap.py 를 그대로 쓴다.
+daily-research-wrapup 이 같이 설치돼 있으면 그 rwrap.py 로 설정 · 주 계산 · 형식 검사를 한다.
+없어도 혼자 돈다 — 기록이 없으면 'last' 는 "지난 기록 없음" 만 찍는다.
 
 사용법
   python rstart.py last [DATE]                 DATE 이전 마지막 기록 + 오늘 계획 + 미해결 목록 앞부분
@@ -15,17 +16,82 @@
 
 DATE = YYYY-MM-DD, 생략 시 오늘
 """
-import sys, os, re, argparse, datetime as dt
+import sys, os, re, math, argparse, datetime as dt
 
+# daily-research-wrapup 이 같이 설치돼 있으면 설정 · 주 계산 · 형식 검사를 그대로 쓴다.
+# 없어도 혼자 돈다 — 같은 규칙을 아래에 최소한으로 갖고 있다.
 HERE = os.path.dirname(os.path.realpath(__file__))
 WRAP = os.path.normpath(os.path.join(HERE, "..", "..", "daily-research-wrapup", "scripts"))
-if not os.path.exists(os.path.join(WRAP, "rwrap.py")):
-    sys.exit("daily-research-wrapup 이 필요하다 — %s 에 rwrap.py 가 없다" % WRAP)
-sys.path.insert(0, WRAP)
-import rwrap  # noqa: E402
+rwrap = None
+if os.path.exists(os.path.join(WRAP, "rwrap.py")):
+    sys.path.insert(0, WRAP)
+    import rwrap  # noqa: E402
 
 WEEKDAY = "월화수목금토일"
 LOOKBACK_WEEKS = 8                     # 지난 기록을 찾을 때 거슬러 올라가는 주 수
+CONFIG_NAME = ".research-skills.yml"
+DEFAULTS = {"log_dir": "daily", "backlog_file": "daily/backlog.md", "ticktick_project": ""}
+RE_DAY = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s*$")
+RE_PLAN = re.compile(r"^###\s*계획\s*[:：]?\s*$")
+RE_Q = re.compile(r"^###\s*질문\s*\d*\s*[:：]\s*(.+?)\s*$")
+RE_TRY = re.compile(r"^####\s*시도\s*\d*\s*[:：]\s*(.+?)\s*$")
+RE_KV = re.compile(r"^-\s*([^:：]+?)\s*[:：]\s*(.*)$")
+
+
+# ---------------------------------------------------------------- 설정 · 주 계산
+
+def load_config():
+    if rwrap:
+        return rwrap.load_config()
+    cfg = dict(DEFAULTS)
+    here = os.getcwd()
+    found, root, d = [], None, here
+    while True:
+        if root is None and (os.path.isdir(os.path.join(d, ".claude")) or os.path.exists(os.path.join(d, CONFIG_NAME))):
+            root = d
+        if os.path.exists(os.path.join(d, CONFIG_NAME)):
+            found.append(os.path.join(d, CONFIG_NAME))
+        if os.path.dirname(d) == d:
+            break
+        d = os.path.dirname(d)
+    cfg["_root"] = root or here
+    if found:
+        try:
+            import yaml
+            for p in reversed(found):
+                data = yaml.safe_load(open(p, encoding="utf-8")) or {}
+                for k in DEFAULTS:
+                    if isinstance(data, dict) and data.get(k) is not None:
+                        cfg[k] = str(data[k])
+        except ImportError:
+            print("경고: PyYAML 이 없어 설정 파일을 건너뛰고 기본값을 쓴다 — pip install pyyaml")
+    return cfg
+
+
+def week_md_path(cfg, date):
+    if rwrap:
+        return rwrap.week_md_path(cfg, date)
+    mon = date - dt.timedelta(days=date.weekday()); sun = mon + dt.timedelta(days=6)
+    wid = "%s_%s_%dW" % (mon, sun, math.ceil(sun.day / 7))
+    return os.path.join(cfg["_root"], cfg["log_dir"], sun.strftime("%Y-%m"), wid + ".md")
+
+
+def ensure_week_md(cfg, date):
+    p = week_md_path(cfg, date)
+    if os.path.exists(p):
+        return p
+    if rwrap:
+        return rwrap.init(cfg, date)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    wid = os.path.splitext(os.path.basename(p))[0]
+    open(p, "w", encoding="utf-8").write("# %s\n\n<!-- 하루치 블록을 이 아래에 쓴다 -->\n" % wid)
+    return p
+
+
+def validate(cfg, path):
+    """wrapup 이 있으면 그 형식 검사를 돌린다. 없으면 건너뛴다."""
+    if rwrap:
+        rwrap.parse(path, rwrap.categories(cfg), cfg.get("subcategories"))
 
 
 def day_label(s):
@@ -34,15 +100,34 @@ def day_label(s):
 
 
 def read_week(cfg, date):
-    """그 주의 md 를 읽는다. 없으면 [], 형식 오류면 경고만 찍고 []."""
-    p = rwrap.week_md_path(cfg, date)
+    """주간 md 를 가볍게 읽는다 — 형식이 조금 틀려도 멈추지 않는다.
+    하루 = {date, 계획: {...} 또는 None, 질문: [{질문, 종류, 요약, 다음: [..]}]}"""
+    p = week_md_path(cfg, date)
     if not os.path.exists(p):
         return []
-    try:
-        return rwrap.parse(p, rwrap.categories(cfg), cfg.get("subcategories"))
-    except SystemExit as e:
-        print("경고: %s 를 읽지 못했다 — %s" % (os.path.basename(p), str(e).splitlines()[0]))
-        return []
+    days, day, cur = [], None, None
+    for ln in open(p, encoding="utf-8"):
+        ln = ln.rstrip("\n")
+        m = RE_DAY.match(ln)
+        if m:
+            day = {"date": m.group(1), "계획": None, "질문": []}; days.append(day); cur = None; continue
+        if day is None:
+            continue
+        if RE_PLAN.match(ln):
+            day["계획"] = {}; cur = day["계획"]; continue
+        m = RE_Q.match(ln)
+        if m:
+            cur = {"질문": m.group(1), "종류": "", "요약": "", "다음": []}; day["질문"].append(cur); continue
+        if RE_TRY.match(ln):
+            cur = day["질문"][-1] if day["질문"] else None; continue
+        m = RE_KV.match(ln)
+        if m and cur is not None:
+            k, v = m.group(1).strip(), m.group(2).strip()
+            if "다음" in cur and k in ("다음 할 일", "다음 수"):
+                cur["다음"].append(v)
+            else:
+                cur[k] = v
+    return days
 
 
 # ---------------------------------------------------------------- 미해결 목록
@@ -129,14 +214,15 @@ def last(cfg, today):
     else:
         print("지난 기록: %s" % day_label(found["date"]))
         for j, q in enumerate(found["질문"], 1):
-            print("  질문%d · %s — %s" % (j, q["종류"], q["질문"]))
-            print("    요약: %s" % q["요약"])
-            for i, t in enumerate(q["시도"], 1):
-                print("    시도%d 다음 할 일: %s" % (i, t["다음 할 일"]))
+            kind = " · %s" % q["종류"] if q.get("종류") else ""
+            print("  질문%d%s — %s" % (j, kind, q["질문"]))
+            if q.get("요약"):
+                print("    요약: %s" % q["요약"])
+            for i, nx in enumerate(q["다음"], 1):
+                print("    시도%d 다음 할 일: %s" % (i, nx))
     plan = [d for d in read_week(cfg, today) if d["date"] == str(today) and d["계획"]]
     if plan:
-        pl = plan[0]["계획"]
-        print("오늘 계획: 이미 있음 — %s" % pl["오늘 질문"])
+        print("오늘 계획: 이미 있음 — %s" % plan[0]["계획"].get("오늘 질문", ""))
     print_backlog(cfg, limit=5)
 
 
@@ -155,8 +241,7 @@ def plan_block(a):
 
 
 def write_plan(cfg, a, today):
-    path = rwrap.init(cfg, today) if not os.path.exists(rwrap.week_md_path(cfg, today)) \
-        else rwrap.week_md_path(cfg, today)
+    path = ensure_week_md(cfg, today)
     lines = open(path, encoding="utf-8").read().split("\n")
     head = "## %s" % today
     block = plan_block(a)
@@ -168,14 +253,14 @@ def write_plan(cfg, a, today):
         i = [l.strip() for l in lines].index(head)
         # 이미 계획이 있으면 그 블록을 지운다 — 다음 '### ' 또는 '## ' 머리글까지
         j = i + 1
-        if j < len(lines) and rwrap.RE_PLAN.match(lines[j]):
+        if j < len(lines) and RE_PLAN.match(lines[j]):
             k = j + 1
             while k < len(lines) and not lines[k].startswith(("## ", "### ")):
                 k += 1
             del lines[j:k]
         lines[i + 1:i + 1] = block + [""]
     open(path, "w", encoding="utf-8").write("\n".join(lines))
-    rwrap.parse(path, rwrap.categories(cfg), cfg.get("subcategories"))     # 형식 확인
+    validate(cfg, path)                                                       # wrapup 이 있으면 형식 확인
     print("오늘 계획 저장: %s" % path)
 
 
@@ -184,7 +269,7 @@ def write_plan(cfg, a, today):
 def main(argv):
     if len(argv) < 2 or argv[1] in ("-h", "--help"):
         sys.exit(__doc__)
-    cfg = rwrap.load_config()
+    cfg = load_config()
     cmd = argv[1]
     if cmd == "last":
         today = dt.date.fromisoformat(argv[2]) if len(argv) > 2 else dt.date.today()

@@ -83,5 +83,6 @@ python <repo>/skills/daily-research-start/scripts/rstart.py last 2026-12-05
 | S7 | `backlog done 9` — 없는 번호 | `번호 9 가 없다 — 열린 항목은 1~N`, exit 1 |
 | S8 | 계획만 있고 질문 없는 날을 `rwrap.py build` | 빌드 성공. 색인에 회색 `계획` 줄 |
 | S9 | 계획 필수 필드 누락 | `[날짜/계획] 필드 '완료 조건' 가 비었다` |
-| S10 | daily-research-wrapup 이 같이 설치되지 않음 | `daily-research-wrapup 이 필요하다 — … 에 rwrap.py 가 없다` |
+| S10 | daily-research-wrapup 없이 start 만 설치 · 기록 없음 | `last` = "지난 기록: 최근 8주 안에 없음". `plan` · `backlog` 는 같은 경로 규칙으로 파일을 만든다 |
+| S11 | start 만 설치 · 기록 있음 | wrapup 없이도 지난 기록의 질문 · 요약 · 다음 할 일을 읽는다 |
 
