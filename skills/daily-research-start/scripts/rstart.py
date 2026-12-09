@@ -10,9 +10,10 @@ daily-research-wrapup 이 같이 설치돼 있으면 그 rwrap.py 로 설정 · 
   python rstart.py last [DATE]                 DATE 이전 마지막 기록 + 오늘 계획 + 미해결 목록 앞부분
   python rstart.py plan --question Q --done D --first F [--skip S] [--from P] [--date DATE]
                                                오늘 '### 계획' 블록을 주간 md 에 쓴다. 있으면 바꾼다
-  python rstart.py backlog                     열린 미해결 항목 — 번호와 함께
-  python rstart.py backlog add "할 일"          미해결 항목 추가
-  python rstart.py backlog done N              N 번 항목을 완료로 표시. 지우지 않는다
+  python rstart.py backlog                     열린 할 일 — 번호와 함께 + 생각/아이디어
+  python rstart.py backlog add "할 일"          '할 일' 섹션에 추가
+  python rstart.py backlog idea "생각"          '생각/아이디어' 섹션에 추가
+  python rstart.py backlog done N              할 일 N 번을 완료로 표시. 지우지 않는다
 
 DATE = YYYY-MM-DD, 생략 시 오늘
 """
@@ -131,13 +132,26 @@ def read_week(cfg, date):
 
 
 # ---------------------------------------------------------------- 미해결 목록
+#
+#   # 생각/아이디어
+#   - SCENIC+ 로 GRN 돌리기 #2026-12-07
+#
+#   # 할 일
+#   - [ ] doublet 후보 제외하고 다시 돌리기 #2026-12-09
+#   - [x] GRN tool 후보 비교 #2026-12-05 — 완료 2026-12-09
+#
+# 예전 형식 '- [ ] 2026-12-09 · 내용' 도 읽는다 — 섹션 머리글이 없으면 할 일로 본다
 
-BACKLOG_HEAD = """# 미해결 목록
+SEC_IDEA, SEC_TODO = "생각/아이디어", "할 일"
+BACKLOG_HEAD = """<!-- memo · daily-research-start · wrapup 이 같이 쓴다. 날짜 = 적은 날. 할 일은 끝나면 지우지 말고 [x] -->
 
-daily-research-start · wrapup 이 같이 쓴다. 한 줄 = 할 일 하나. 끝나면 지우지 말고 `[x]` 로 바꾼다.
+# %s
 
-"""
-RE_ITEM = re.compile(r"^- \[( |x|X)\] (.*)$")
+# %s
+""" % (SEC_IDEA, SEC_TODO)
+RE_SEC = re.compile(r"^#\s+(.+?)\s*$")
+RE_TODO = re.compile(r"^[-*] \[( |x|X)\] (.*)$")
+RE_IDEA = re.compile(r"^[-*] (?!\[)(.*)$")
 
 
 def backlog_path(cfg):
@@ -145,67 +159,103 @@ def backlog_path(cfg):
     return p if os.path.isabs(p) else os.path.join(cfg["_root"], p)
 
 
-def backlog_items(cfg):
+def backlog_lines(cfg):
     p = backlog_path(cfg)
-    if not os.path.exists(p):
-        return []
-    items = []
-    for no, ln in enumerate(open(p, encoding="utf-8").read().split("\n")):
-        m = RE_ITEM.match(ln)
+    return open(p, encoding="utf-8").read().split("\n") if os.path.exists(p) else []
+
+
+def backlog_items(cfg):
+    """[{line, sec, done, text}] — sec 는 SEC_TODO 또는 SEC_IDEA"""
+    items, sec = [], SEC_TODO
+    for no, ln in enumerate(backlog_lines(cfg)):
+        m = RE_SEC.match(ln)
         if m:
-            items.append({"line": no, "done": m.group(1) != " ", "text": m.group(2)})
+            sec = SEC_IDEA if "아이디어" in m.group(1) or "생각" in m.group(1) else SEC_TODO
+            continue
+        m = RE_TODO.match(ln)
+        if m:
+            items.append({"line": no, "sec": SEC_TODO, "done": m.group(1) != " ", "text": m.group(2)})
+            continue
+        m = RE_IDEA.match(ln)
+        if m and sec == SEC_IDEA:
+            items.append({"line": no, "sec": SEC_IDEA, "done": False, "text": m.group(1)})
     return items
 
 
 def backlog_open(cfg):
-    return [it for it in backlog_items(cfg) if not it["done"]]
+    return [it for it in backlog_items(cfg) if it["sec"] == SEC_TODO and not it["done"]]
+
+
+def backlog_ideas(cfg):
+    return [it for it in backlog_items(cfg) if it["sec"] == SEC_IDEA]
 
 
 def _norm(t):
-    t = re.sub(r"^\d{4}-\d{2}-\d{2}\s*·\s*", "", t)          # 앞 날짜 떼기
+    t = re.sub(r"^\d{4}-\d{2}-\d{2}\s*·\s*", "", t)          # 예전 형식 앞 날짜
+    t = re.sub(r"\s*#\d{4}-\d{2}-\d{2}.*$", "", t)            # 뒤 날짜 태그 · 완료 표시
     return re.sub(r"\s+", " ", t).strip().lower()
 
 
-def backlog_add(cfg, text, today):
-    for i, it in enumerate(backlog_open(cfg), 1):            # 같은 항목이 열려 있으면 적지 않는다
+def backlog_add(cfg, text, today, sec=SEC_TODO):
+    text = text.strip()
+    pool = backlog_open(cfg) if sec == SEC_TODO else backlog_ideas(cfg)
+    for i, it in enumerate(pool, 1):                          # 같은 항목이 있으면 적지 않는다
         if _norm(it["text"]) == _norm(text):
-            print("이미 있음: %d번 — %s" % (i, it["text"]))
+            print("이미 있음: %s %d번 — %s" % (sec, i, it["text"]))
             return
     p = backlog_path(cfg)
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    if not os.path.exists(p):
-        open(p, "w", encoding="utf-8").write(BACKLOG_HEAD)
-    s = open(p, encoding="utf-8").read()
-    if not s.endswith("\n"):
-        s += "\n"
-    s += "- [ ] %s · %s\n" % (today, text.strip())
-    open(p, "w", encoding="utf-8").write(s)
-    print("추가: %s" % text.strip())
+    lines = backlog_lines(cfg) or BACKLOG_HEAD.split("\n")
+    heads = [i for i, l in enumerate(lines) if RE_SEC.match(l)]
+    want = [i for i in heads if (sec == SEC_IDEA) == ("아이디어" in lines[i] or "생각" in lines[i])]
+    if not want:                                              # 섹션이 없으면 끝에 만든다
+        while lines and lines[-1] == "":
+            lines.pop()
+        lines += ["", "# %s" % sec, ""]
+        want = [len(lines) - 2]
+    h = want[0]
+    nxt = [i for i in heads if i > h]
+    end = nxt[0] if nxt else len(lines)
+    k = end                                                   # 섹션 마지막 항목 바로 뒤
+    while k > h + 1 and lines[k - 1].strip() == "":
+        k -= 1
+    entry = ("- [ ] %s #%s" if sec == SEC_TODO else "- %s #%s") % (text, today)
+    if k == h + 1:                                            # 빈 섹션: 머리글 다음 빈 줄 하나 띄우고
+        lines[h + 1:h + 1] = ["", entry]
+    else:
+        lines[k:k] = [entry]
+    open(p, "w", encoding="utf-8").write("\n".join(lines).rstrip("\n") + "\n")
+    print("적음: %s — %s" % (sec, text))
 
 
 def backlog_done(cfg, n, today):
     opened = backlog_open(cfg)
     if not 1 <= n <= len(opened):
-        sys.exit("번호 %d 가 없다 — 열린 항목은 1~%d" % (n, len(opened)))
-    p = backlog_path(cfg)
-    lines = open(p, encoding="utf-8").read().split("\n")
+        sys.exit("번호 %d 가 없다 — 열린 할 일은 1~%d" % (n, len(opened)))
+    lines = backlog_lines(cfg)
     it = opened[n - 1]
     lines[it["line"]] = "- [x] %s — 완료 %s" % (it["text"], today)
-    open(p, "w", encoding="utf-8").write("\n".join(lines))
+    open(backlog_path(cfg), "w", encoding="utf-8").write("\n".join(lines))
     print("완료: %s" % it["text"])
 
 
 def print_backlog(cfg, limit=None):
-    opened = backlog_open(cfg)
-    if not opened:
+    opened, ideas = backlog_open(cfg), backlog_ideas(cfg)
+    if not opened and not ideas:
         print("미해결 목록: 없음")
         return
     shown = opened if limit is None else opened[:limit]
-    print("미해결 목록: %d개" % len(opened))
+    print("할 일: %d개" % len(opened))
     for i, it in enumerate(shown, 1):
         print("  %d. %s" % (i, it["text"]))
     if len(shown) < len(opened):
         print("  … %d개 더 — rstart.py backlog" % (len(opened) - len(shown)))
+    if limit is None:
+        print("생각/아이디어: %d개" % len(ideas))
+        for it in ideas:
+            print("  - %s" % it["text"])
+    elif ideas:
+        print("생각/아이디어: %d개 — rstart.py backlog 로 보기" % len(ideas))
 
 
 # ---------------------------------------------------------------- 지난번 여기까지
@@ -298,7 +348,9 @@ def main(argv):
         if len(argv) == 2:
             print_backlog(cfg)
         elif argv[2] == "add" and len(argv) > 3:
-            backlog_add(cfg, " ".join(argv[3:]), today)
+            backlog_add(cfg, " ".join(argv[3:]), today, SEC_TODO)
+        elif argv[2] == "idea" and len(argv) > 3:
+            backlog_add(cfg, " ".join(argv[3:]), today, SEC_IDEA)
         elif argv[2] == "done" and len(argv) > 3:
             backlog_done(cfg, int(argv[3]), today)
         else:

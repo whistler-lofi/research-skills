@@ -23,6 +23,9 @@ Exploration → Analysis → Conclusion → Documentation → Knowledge accumula
 - skill: AI 가 읽고 실행
 - guide: 사람이 읽고 참고 (md 기준, docx·pptx 는 원본 보관)
 - 예정 skill: literature-search · paper-reading · hypothesis-evaluation · analysis-validation · figure-storytelling · weekly-research-review · research-planning
+- 예정 skill: research-archive — 흩어진 연구 자료 한곳에 모으기
+  - 모을 것: 프로젝트 폴더 곳곳의 산출물 · Claude Code · Claude Science 대화 · 서버와 연결 안 된 외부 AI 대화 — biology 지식 · 분석 방법 조언
+  - 할 일: 폴더 정리 + AI 대화 모아 두기 → 나중에 다시 찾을 수 있게
 
 ## 설치
 
