@@ -60,6 +60,13 @@
 - 규칙은 두 곳에 있다 → SKILL.md = AI 가 읽는 설명, `scripts/*.py` = 실제 검사 · 실행
   → 규칙을 바꾸면 **둘 다** 고친다
 - 필드 · 형식을 바꾸면 함께 고칠 것: `templates/` · `examples/` · `docs/testing.md` · `docs/design-principles.md`
+- README 에 적힌 것이 바뀌면 → **같은 branch · 같은 작업에서** README 도 고친다
+  - skill · guide 추가 · 삭제 · 이름 변경 → `## 구성` 표
+  - 부르는 말 · 명령 · 설치 방법 변경 → `## 사용` · `## 설치`
+  - 맨 위 폴더 추가 · 삭제 → `## 폴더`
+  - 예정 skill 이 생기거나 만들어지면 → 예정 목록
+  - README 와 상관없는 변경에는 README 를 고치지 않는다
+- branch 에서 고친 README 는 merge 전까지 main · GitHub 첫 화면에 안 보인다 → 정상
 - 예시 기록을 고쳤으면 예시 pptx 다시 빌드
   ```bash
   cd skills/daily-research-wrapup/examples/sample-project
