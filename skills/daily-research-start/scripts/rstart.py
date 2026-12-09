@@ -161,7 +161,16 @@ def backlog_open(cfg):
     return [it for it in backlog_items(cfg) if not it["done"]]
 
 
+def _norm(t):
+    t = re.sub(r"^\d{4}-\d{2}-\d{2}\s*·\s*", "", t)          # 앞 날짜 떼기
+    return re.sub(r"\s+", " ", t).strip().lower()
+
+
 def backlog_add(cfg, text, today):
+    for i, it in enumerate(backlog_open(cfg), 1):            # 같은 항목이 열려 있으면 적지 않는다
+        if _norm(it["text"]) == _norm(text):
+            print("이미 있음: %d번 — %s" % (i, it["text"]))
+            return
     p = backlog_path(cfg)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     if not os.path.exists(p):

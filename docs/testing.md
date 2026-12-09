@@ -85,4 +85,4 @@ python <repo>/skills/daily-research-start/scripts/rstart.py last 2026-12-05
 | S9 | 계획 필수 필드 누락 | `[날짜/계획] 필드 '완료 조건' 가 비었다` |
 | S10 | daily-research-wrapup 없이 start 만 설치 · 기록 없음 | `last` = "지난 기록: 최근 8주 안에 없음". `plan` · `backlog` 는 같은 경로 규칙으로 파일을 만든다 |
 | S11 | start 만 설치 · 기록 있음 | wrapup 없이도 지난 기록의 질문 · 요약 · 다음 할 일을 읽는다 |
-
+| S12 | 이미 열린 항목과 같은 문구로 `backlog add` — 앞 날짜 · 공백 · 대소문자 무시 | 적지 않고 `이미 있음: N번 — …` |

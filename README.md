@@ -15,6 +15,7 @@ Exploration → Analysis → Conclusion → Documentation → Knowledge accumula
 
 | 이름 | 종류 | 내용 |
 |---|---|---|
+| [memo](skills/memo/SKILL.md) | skill | 떠오른 할 일 · 아이디어 → 묻지 않고 미해결 목록에 한 줄 |
 | [daily-research-start](skills/daily-research-start/SKILL.md) | skill | 지난번 여기까지 → 오늘 질문 하나 + 15분 첫 행동, 5분 안에 시작 |
 | [daily-research-wrapup](skills/daily-research-wrapup/SKILL.md) | skill | 하루 연구 → 질문별 결론 → 주간 md + pptx |
 | [발산에서 수렴으로 v2](guides/convergent_thinking_v2.md) | guide | 구조화 → 수렴 → 종결 사고 훈련 ([docx](guides/convergent_thinking_v2.docx) · [pptx](guides/convergent_thinking_v2.pptx) · [v1](guides/convergent_thinking.md)) |
@@ -49,6 +50,7 @@ pip install pyyaml python-pptx Pillow
 
 ## 사용
 
+- 언제든 → AI 에게 **"메모: …"** → 미해결 목록에 적고 끝
 - 아침 → AI 에게 **"오늘 시작"** → 지난번 여기까지 · 오늘 질문 · 첫 행동
 - 퇴근 → AI 에게 **"오늘 정리해줘"** → 계획 대비 실제 · 질문별 결론 → 주간 pptx
 - 직접 실행:
