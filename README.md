@@ -15,8 +15,9 @@ Exploration → Analysis → Conclusion → Documentation → Knowledge accumula
 
 | 이름 | 종류 | 내용 |
 |---|---|---|
+| [daily-research-start](skills/daily-research-start/SKILL.md) | skill | 지난번 여기까지 → 오늘 질문 하나 + 15분 첫 행동, 5분 안에 시작 |
 | [daily-research-wrapup](skills/daily-research-wrapup/SKILL.md) | skill | 하루 연구 → 질문별 결론 → 주간 md + pptx |
-| [발산에서 수렴으로](guides/convergent_thinking.md) | guide | 발산 → 구조화 → 수렴 → 종결 사고 훈련 ([docx](guides/convergent_thinking.docx) · [pptx](guides/convergent_thinking.pptx)) |
+| [발산에서 수렴으로 v2](guides/convergent_thinking_v2.md) | guide | 구조화 → 수렴 → 종결 사고 훈련 ([docx](guides/convergent_thinking_v2.docx) · [pptx](guides/convergent_thinking_v2.pptx) · [v1](guides/convergent_thinking.md)) |
 
 - skill: AI 가 읽고 실행
 - guide: 사람이 읽고 참고 (md 기준, docx·pptx 는 원본 보관)
@@ -48,12 +49,15 @@ pip install pyyaml python-pptx Pillow
 
 ## 사용
 
-- AI 에게: **"오늘 정리해줘"**
+- 아침 → AI 에게 **"오늘 시작"** → 지난번 여기까지 · 오늘 질문 · 첫 행동
+- 퇴근 → AI 에게 **"오늘 정리해줘"** → 계획 대비 실제 · 질문별 결론 → 주간 pptx
 - 직접 실행:
 
 ```bash
-python .claude/skills/daily-research-wrapup/scripts/rwrap.py init    # 이번 주 md 생성
-python .claude/skills/daily-research-wrapup/scripts/rwrap.py build   # md → pptx
+python .claude/skills/daily-research-start/scripts/rstart.py last       # 지난번 여기까지 + 미해결 목록
+python .claude/skills/daily-research-start/scripts/rstart.py backlog    # 미해결 목록
+python .claude/skills/daily-research-wrapup/scripts/rwrap.py init       # 이번 주 md 생성
+python .claude/skills/daily-research-wrapup/scripts/rwrap.py build      # md → pptx
 ```
 
 ## 폴더

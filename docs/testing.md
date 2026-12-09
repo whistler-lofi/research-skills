@@ -62,3 +62,26 @@ E1·E2 는 파싱을 끝까지 한 뒤 **모든 누락을 한 번에** 보고한
 
 빌드를 다시 돌리면 예제 pptx 가 (내용은 같아도) 바뀐 것으로 보인다 — zip 타임스탬프 때문이다.
 테스트 후 `git checkout -- skills/daily-research-wrapup/examples/sample-project/daily/2026-12/*.pptx` 로 되돌린다.
+
+## daily-research-start — rstart.py
+
+예시 프로젝트를 임시 폴더에 복사해서 돌린다. 예시 원본을 건드리지 않게.
+
+```bash
+cp -r skills/daily-research-wrapup/examples/sample-project /tmp/t1 && cd /tmp/t1
+python <repo>/skills/daily-research-start/scripts/rstart.py last 2026-12-05
+```
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| S1 | `last 2026-12-05` | 지난 기록 = 2026-12-04 금, 질문 2개의 요약과 시도별 다음 할 일 + 미해결 목록 앞 5개 |
+| S2 | `last 2026-12-08` — 새 주, md 없음 | 지난주 md 까지 거슬러 올라가 2026-12-04 를 찾는다. 최대 8주 |
+| S3 | `plan --date 2026-12-05 …` | 주간 md 에 `## 2026-12-05` + `### 계획` 생성. 형식 검사 통과 |
+| S4 | 같은 날 `plan` 다시 | 계획 블록을 새 내용으로 바꾼다. 두 개가 되지 않는다 |
+| S5 | `plan --date 2026-12-08` — 새 주 | 새 주 md 를 만들고 그 안에 계획 |
+| S6 | `backlog add …` · `backlog done 1` | 목록 파일이 없으면 만든다. done 은 지우지 않고 `[x]` + 완료 날짜 |
+| S7 | `backlog done 9` — 없는 번호 | `번호 9 가 없다 — 열린 항목은 1~N`, exit 1 |
+| S8 | 계획만 있고 질문 없는 날을 `rwrap.py build` | 빌드 성공. 색인에 회색 `계획` 줄 |
+| S9 | 계획 필수 필드 누락 | `[날짜/계획] 필드 '완료 조건' 가 비었다` |
+| S10 | daily-research-wrapup 이 같이 설치되지 않음 | `daily-research-wrapup 이 필요하다 — … 에 rwrap.py 가 없다` |
+

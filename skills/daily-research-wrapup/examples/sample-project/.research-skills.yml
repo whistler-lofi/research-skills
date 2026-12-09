@@ -9,6 +9,10 @@ accent: "2E7DB8"              # 요약 · 결론 강조색 RRGGBB. 따옴표로 
 slide_w_in: 13.333            # 슬라이드 크기, 인치, 16:9
 slide_h_in: 7.5
 
+# daily-research-start
+backlog_file: daily/backlog.md   # 미해결 목록. start · wrapup 이 같이 쓴다
+ticktick_project: ""             # 미해결 항목을 알림용으로 넣을 TickTick 프로젝트 이름. 빈값 = 안 씀
+
 # 종류 · 세부종류
 #   종류 = 그날 질문에 어떻게 답했는가. 질문의 '종류' 필드에 이 이름 중 하나를 적는다
 #   세부종류 = 종류 안에서 무엇을 했는가. 질문의 '세부종류' 필드에 쉼표로 여러 개

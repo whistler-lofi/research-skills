@@ -29,6 +29,8 @@ DEFAULTS = {
     "accent": "2E7DB8",
     "slide_w_in": "13.333",
     "slide_h_in": "7.5",
+    "backlog_file": "daily/backlog.md",   # 미해결 목록 — daily-research-start · wrapup 이 같이 쓴다
+    "ticktick_project": "",              # 미해결 항목을 알림용으로 넣을 TickTick 프로젝트 이름. 빈값 = 안 씀
 }
 DEFAULT_CATEGORIES = ["analysis", "literature", "planning", "other"]   # 세부종류 목록 없음 = 자유 입력
 CONFIG_NAME = ".research-skills.yml"
@@ -204,6 +206,10 @@ def categories(cfg):
     return cfg.get("categories") or list(DEFAULT_CATEGORIES)
 
 RE_DAY = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s*$")
+PLAN_FIELDS = ["오늘 질문", "완료 조건", "첫 행동"]          # 계획 블록 필수 — daily-research-start 가 쓴다
+PLAN_OPTIONAL = ["오늘 안 할 것", "이어받은 것"]
+PLAN_KEYS = set(PLAN_FIELDS + PLAN_OPTIONAL)
+RE_PLAN = re.compile(r"^###\s*계획\s*[:：]?\s*$")
 RE_Q = re.compile(r"^###\s*질문\s*\d*\s*[:：]\s*(.+?)\s*$")
 RE_TRY = re.compile(r"^####\s*시도\s*\d*\s*[:：]\s*(.+?)\s*$")
 RE_KV = re.compile(r"^-\s*([^:：]+?)\s*[:：]\s*(.*)$")
@@ -225,8 +231,15 @@ def parse(path, cats=None, subcats=None):
     for no, ln in enumerate(open(path, encoding="utf-8"), 1):
         m = RE_DAY.match(ln)
         if m:
-            day = {"date": m.group(1), "질문": [], "_line": no}
+            day = {"date": m.group(1), "질문": [], "계획": None, "_line": no}
             days.append(day); q, cur, last = None, None, None
+            continue
+        m = RE_PLAN.match(ln)
+        if m:
+            if day is None:
+                sys.exit("%s:%d  '### 계획' 이 '## YYYY-MM-DD' 보다 먼저 나왔다" % (path, no))
+            plan = {"_line": no, "_plan": True}
+            day["계획"] = plan; q, cur, last = None, plan, None
             continue
         m = RE_Q.match(ln)
         if m:
@@ -243,7 +256,12 @@ def parse(path, cats=None, subcats=None):
             q["시도"].append(t); cur, last = t, None
             continue
         m = RE_KV.match(ln)
-        if m and cur is not None:
+        if m and cur is not None and cur.get("_plan"):
+            k = m.group(1).strip()
+            if k in PLAN_KEYS:
+                cur[k] = m.group(2).strip(); last = k
+                continue
+        if m and cur is not None and not cur.get("_plan"):
             k = norm_key(m.group(1))
             if k in ALL_KEYS:
                 cur[k] = m.group(2).strip(); last = k
@@ -253,8 +271,13 @@ def parse(path, cats=None, subcats=None):
 
     errs = []
     for d in days:
-        if not d["질문"]:
-            errs.append("[%s] 질문이 없다 (%s:%d)" % (d["date"], path, d["_line"]))
+        pl = d["계획"]
+        if pl is not None:
+            for f in PLAN_FIELDS:
+                if not pl.get(f):
+                    errs.append("[%s/계획] 필드 '%s' 가 비었다 (%s:%d)" % (d["date"], f, path, pl["_line"]))
+        if not d["질문"] and pl is None:
+            errs.append("[%s] 질문도 계획도 없다 (%s:%d)" % (d["date"], path, d["_line"]))
         for j, q in enumerate(d["질문"], 1):
             for f in Q_FIELDS:
                 if not q.get(f):
@@ -445,6 +468,14 @@ def build(path, cfg):
     rule(s, 1.45)
     y, full = 1.65, False
     for d in days:
+        if not d["질문"] and d["계획"]:              # 계획만 있고 아직 정리 전인 날
+            if y + 0.42 > BOTTOM:
+                tb(s, MARGIN, y, W - 2 * MARGIN, 0.3, "… 이어짐", 9, color=GREY); break
+            tb(s, MARGIN, y, X_KIND, 0.3, d["date"][5:], 10.5, color=ACCENT, bold=True)
+            tb(s, MARGIN + X_KIND, y, X_SUB - X_KIND, 0.3, "계획", 10.5, color=GREY, bold=True)
+            tb(s, MARGIN + X_SUM, y, W - 2 * MARGIN - X_SUM, 0.3, d["계획"]["오늘 질문"], 10.5, color=GREY)
+            y += 0.42
+            continue
         for j, q in enumerate(d["질문"]):
             sub = ", ".join(q["_sub"])
             hh = max(0.42, block_h(q["요약"], W - 2 * MARGIN - X_SUM, 10.5) - 0.2,
