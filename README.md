@@ -18,11 +18,12 @@ Exploration → Analysis → Conclusion → Documentation → Knowledge accumula
 | [memo](skills/memo/SKILL.md) | skill | 떠오른 할 일 · 아이디어 → 묻지 않고 미해결 목록에 한 줄 |
 | [daily-research-start](skills/daily-research-start/SKILL.md) | skill | 지난번 여기까지 → 오늘 질문 하나 + 15분 첫 행동, 5분 안에 시작 |
 | [daily-research-wrapup](skills/daily-research-wrapup/SKILL.md) | skill | 하루 연구 → 질문별 결론 → 주간 md + pptx |
+| [literature-search](skills/literature-search/SKILL.md) | skill | 지금 질문이 어디까지 알려졌나 → 새 논문 겹침 등급 · 차별점 → 달별 md |
 | [발산에서 수렴으로 v2](guides/convergent_thinking_v2.md) | guide | 구조화 → 수렴 → 종결 사고 훈련 ([docx](guides/convergent_thinking_v2.docx) · [pptx](guides/convergent_thinking_v2.pptx) · [v1](guides/convergent_thinking.md)) |
 
 - skill: AI 가 읽고 실행
 - guide: 사람이 읽고 참고 (md 기준, docx·pptx 는 원본 보관)
-- 예정 skill: literature-search · paper-reading · hypothesis-evaluation · analysis-validation · figure-storytelling · weekly-research-review · research-planning
+- 예정 skill: paper-reading · hypothesis-evaluation · analysis-validation · figure-storytelling · weekly-research-review · research-planning
 - 예정 skill: research-archive — 흩어진 연구 자료 한곳에 모으기
   - 모을 것: 프로젝트 폴더 곳곳의 산출물 · Claude Code · Claude Science 대화 · 서버와 연결 안 된 외부 AI 대화 — biology 지식 · 분석 방법 조언
   - 할 일: 폴더 정리 + AI 대화 모아 두기 → 나중에 다시 찾을 수 있게
@@ -56,6 +57,7 @@ pip install pyyaml python-pptx Pillow
 - 언제든 → AI 에게 **"메모: …"** → 미해결 목록에 적고 끝
 - 아침 → AI 에게 **"오늘 시작"** → 지난번 여기까지 · 오늘 질문 · 첫 행동
 - 퇴근 → AI 에게 **"오늘 정리해줘"** → 계획 대비 실제 · 질문별 결론 → 주간 pptx
+- 단계 넘어가기 전 · 매주 → AI 에게 **"문헌 확인"** → 새 논문 겹침 등급 · 차별점 → 계속 · 조정 · 전환
 - 직접 실행:
 
 ```bash
@@ -63,6 +65,8 @@ python .claude/skills/daily-research-start/scripts/rstart.py last       # 지난
 python .claude/skills/daily-research-start/scripts/rstart.py backlog    # 미해결 목록
 python .claude/skills/daily-research-wrapup/scripts/rwrap.py init       # 이번 주 md 생성
 python .claude/skills/daily-research-wrapup/scripts/rwrap.py build      # md → pptx
+python .claude/skills/literature-search/scripts/litsearch.py last       # 지난 확인 · 다음 확인 기간 · 검색식
+python .claude/skills/literature-search/scripts/litsearch.py check      # 문헌 확인 기록 형식 검사
 ```
 
 ## 폴더

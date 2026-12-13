@@ -1,0 +1,10 @@
+# literature-search 예시 설정 — 가상 연구 주제. 실제 연구가 아니다
+
+literature_dir: daily/literature
+literature_question: "폐 섬유화 모델에서 전이 상태 상피세포가 어떤 전사인자로 유지되는가"
+literature_queries:
+  - '("transitional" OR "intermediate") AND "alveolar epithelial" AND fibrosis AND ("single-cell" OR scRNA-seq)'
+  - '"KRT8" AND "alveolar" AND ("gene regulatory network" OR "transcription factor")'
+literature_keywords: [transitional, alveolar, fibrosis, KRT8, DATP, PATS]
+literature_biorxiv_categories: [bioinformatics, cell biology, genomics]
+literature_lookback_days: 30
