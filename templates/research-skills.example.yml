@@ -14,6 +14,7 @@ backlog_file: daily/backlog.md   # 미해결 목록. start · wrapup 이 같이 
 ticktick_project: ""             # 미해결 항목을 알림용으로 넣을 TickTick 프로젝트 이름. 빈값 = 안 씀
 
 # literature-search — 주제별 검색식 · 3축 · 핵심 논문은 각 주제 폴더의 topic.md 에
+project_file: PROJECT.md               # 프로젝트 설명 파일, 프로젝트 루트 기준. 3축 · 핵심 논문 초안을 여기서. 빈값 = 안 읽음
 literature_dir: daily/literature        # 주제 폴더를 두는 곳
 literature_sources:                     # 매번 도는 소스 = topic.md 검색 기록 표의 줄
   [PubMed, Europe PMC, Europe PMC preprint, bioRxiv, medRxiv, 학회 초록, NIH RePORTER, GEO, 인용 추적]

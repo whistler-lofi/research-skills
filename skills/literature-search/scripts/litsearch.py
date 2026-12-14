@@ -17,6 +17,8 @@
                                                   topic.md 의 최신 표 · 핵심 논문 · 이력을 갱신
   python litsearch.py check [TOPIC]               형식 검사. 생략 시 주제 전부
 
+설정 project_file = 프로젝트 설명 파일, 기본 PROJECT.md → new · last 가 경로를 알려 준다. 읽는 건 AI
+
 TOPIC = 영어 소문자 · 숫자 · _ · -   예: at2_fate_determine
 ID    = PMID:123 · DOI:10.1101/… · GSE123 · 과제 번호 · URL. 한 연구의 여러 판은 ' / ' 로
 DATE  = YYYY-MM-DD, 생략 시 오늘
@@ -26,7 +28,7 @@ import sys, os, re, csv, glob, argparse, datetime as dt
 CONFIG_NAME = ".research-skills.yml"
 DEFAULT_SOURCES = ["PubMed", "Europe PMC", "Europe PMC preprint", "bioRxiv", "medRxiv",
                    "학회 초록", "NIH RePORTER", "GEO", "인용 추적"]
-DEFAULTS = {"literature_dir": "daily/literature", "literature_sources": DEFAULT_SOURCES}
+DEFAULTS = {"literature_dir": "daily/literature", "literature_sources": DEFAULT_SOURCES, "project_file": "PROJECT.md"}
 
 COLUMNS = ["상태", "등급", "제목", "저자", "날짜", "종류", "게재처", "ID", "링크",
            "질문 겹침", "대상 겹침", "방법 겹침", "겹치는 점", "다른 점", "처음 본 날"]
@@ -54,7 +56,8 @@ class FormatError(Exception):
 
 def load_config():
     """현재 폴더부터 위로 올라가며 .research-skills.yml 을 모두 읽는다. 가까운 파일이 이긴다."""
-    cfg = {"literature_dir": DEFAULTS["literature_dir"], "literature_sources": list(DEFAULT_SOURCES)}
+    cfg = {"literature_dir": DEFAULTS["literature_dir"], "literature_sources": list(DEFAULT_SOURCES),
+           "project_file": DEFAULTS["project_file"]}
     here = os.getcwd()
     found, root, d = [], None, here
     while True:
@@ -79,12 +82,21 @@ def load_config():
             raise FormatError("%s 를 YAML 로 읽지 못했다: %s" % (p, e))
         if not isinstance(data, dict):
             continue
-        if data.get("literature_dir") is not None:
-            cfg["literature_dir"] = str(data["literature_dir"])
+        for k in ("literature_dir", "project_file"):
+            if data.get(k) is not None:
+                cfg[k] = str(data[k])
         v = data.get("literature_sources")
         if v:
             cfg["literature_sources"] = [str(x) for x in v] if isinstance(v, list) else [str(v)]
     return cfg
+
+
+def project_file(cfg):
+    """프로젝트 설명 파일 경로 — 없으면 None"""
+    if not cfg.get("project_file"):
+        return None
+    p = os.path.join(cfg["_root"], cfg["project_file"])
+    return p if os.path.exists(p) else None
 
 
 def lit_dir(cfg):
@@ -300,26 +312,45 @@ def source_since(lines, sources):
     return since
 
 
+CORE_COLS = ["논문", "ID", "출처", "마지막 확인"]
+
+
+def core_kind(src):
+    """출처 → 독립 = 검색과 무관하게 들어온 것 · 회귀 = 검색 결과에서 승인한 것 · None = 형식 오류"""
+    s = src.strip()
+    if s.startswith("사용자") or s.startswith("리뷰"):
+        return "독립"
+    if "회귀" in s:
+        return "회귀"
+    return None
+
+
 def core_papers(lines):
+    """[{line, 논문, ID, 출처, 확인, cells}] — 표는 논문 · ID · 출처 · 마지막 확인"""
     a, b = section_range(lines, "핵심 논문")
     if a is None:
         return []
-    return [(i, cells) for i, cells in table_rows(lines, a, b) if len(cells) >= 2]
+    out = []
+    for i, cells in table_rows(lines, a, b):
+        if not any(cells):
+            continue
+        c = (cells + [""] * 4)[:4]
+        out.append({"line": i, "논문": c[0], "ID": c[1], "출처": c[2], "확인": c[3], "n": len(cells)})
+    return out
 
 
 def set_core_status(lines, ids_in_table, date):
-    """핵심 논문 표 3번째 칸 '마지막 확인' 을 O/X + 날짜로"""
+    """핵심 논문 표 '마지막 확인' 칸을 O/X + 날짜로"""
     missing = []
-    for i, cells in core_papers(lines):
-        ids = norm_ids(cells[1])
+    for c in core_papers(lines):
+        ids = norm_ids(c["ID"])
         if not ids:
             continue
         ok = bool(ids & ids_in_table)
         if not ok:
-            missing.append(cells[0])
-        cells = (cells + [""] * 3)[:3]
-        cells[2] = "%s %s" % ("O" if ok else "X", date)
-        lines[i] = "| " + " | ".join(cells) + " |"
+            missing.append(c["논문"])
+        c["확인"] = "%s %s" % ("O" if ok else "X", date)
+        lines[c["line"]] = "| " + " | ".join(c[k] for k in ("논문", "ID", "출처", "확인")) + " |"
     return missing
 
 
@@ -375,9 +406,9 @@ def skeleton(topic, question, date):
         "# %s" % topic, "",
         "## 주제", "- 질문: %s" % question, "- 만든 날: %s" % date, "- 최신 표: 없음", "",
         "## 3축 — 겹침을 판단하는 기준",
-        "- 질문: ", "- 대상: ", "- 방법: ", "",
+        "- 질문: ", "- 대상: ", "- 방법: ", "- 출처: ", "",
         "## 핵심 논문 — 검색이 제대로 됐는지 보는 기준",
-        "| 논문 | ID | 마지막 확인 |", "|---|---|---|", "",
+        "| 논문 | ID | 출처 | 마지막 확인 |", "|---|---|---|---|", "",
         "## 검색식", "", "",
         "## 검색 기록", "",
         "## 이력",
@@ -396,6 +427,8 @@ def cmd_new(cfg, topic, question, date):
     os.makedirs(d, exist_ok=True)
     open(p, "w", encoding="utf-8", newline="").write(skeleton(topic, question, date.isoformat()))
     print("만듦: %s — 3축 · 핵심 논문 · 검색식을 채운다" % p)
+    pf = project_file(cfg)
+    print("프로젝트 설명: %s" % (pf + " → 3축 초안 · 핵심 논문을 여기서 먼저" if pf else "없음 — %s" % cfg["project_file"]))
 
 
 def cmd_last(cfg, topic, today):
@@ -418,9 +451,13 @@ def cmd_last(cfg, topic, today):
     for ln in qs:
         print("  " + ln)
     cores = core_papers(lines)
-    print("핵심 논문: %d편" % len(cores) + ("" if cores else " — 없음. 아는 논문을 넣으면 검색이 제대로 됐는지 잴 수 있다"))
-    for _, cells in cores:
-        print("  %s · %s · %s" % (cells[0], cells[1], cells[2] if len(cells) > 2 and cells[2] else "확인 전"))
+    ind = [c for c in cores if core_kind(c["출처"]) == "독립"]
+    print("핵심 논문: %d편 · 사각지대 검사용 %d편" % (len(cores), len(ind))
+          + ("" if ind else " — 사용자 · 리뷰 출처가 없다. 아는 논문이나 리뷰를 정하면 놓친 것을 잴 수 있다"))
+    for c in cores:
+        print("  %s · %s · %s · %s" % (c["논문"], c["ID"], c["출처"] or "출처 없음", c["확인"] or "확인 전"))
+    pf = project_file(cfg)
+    print("프로젝트 설명: %s" % (pf or "없음 — %s" % cfg["project_file"]))
 
 
 def cmd_init(cfg, topic, date):
@@ -541,9 +578,20 @@ def check_topic(cfg, topic):
         errs.append("[%s] 주제 '질문' 이 비었다 (%s)" % (topic, p))
     a, b = section_range(lines, "3축")
     kv = kv_in(lines, a, b)
-    for k in ("질문", "대상", "방법"):
+    for k in ("질문", "대상", "방법", "출처"):
         if kv.get(k, "") in EMPTY:
             errs.append("[%s] 3축 '%s' 가 비었다 (%s)" % (topic, k, p))
+    cores = core_papers(lines)
+    for c in cores:
+        if c["n"] < 4:
+            errs.append("[%s/핵심 논문] '%s' — 칸은 %s (%s:%d)" % (topic, c["논문"], " · ".join(CORE_COLS), p, c["line"] + 1))
+        elif core_kind(c["출처"]) is None:
+            errs.append("[%s/핵심 논문] '%s' 출처 '%s' 는 '사용자' · '리뷰: <리뷰 논문>' · '첫 검색 승인 — 회귀용' 중 하나 (%s:%d)"
+                        % (topic, c["논문"], c["출처"], p, c["line"] + 1))
+        if not norm_ids(c["ID"]):
+            errs.append("[%s/핵심 논문] '%s' ID 가 비었다 (%s:%d)" % (topic, c["논문"], p, c["line"] + 1))
+    if not any(core_kind(c["출처"]) == "독립" for c in cores):
+        warns.append("[%s] 사각지대 검사 없음 — 사용자 · 리뷰 출처 핵심 논문이 하나도 없다. 핵심 논문 O 는 놓친 것이 없다는 뜻이 아니다" % topic)
     # 검색 기록 — 소스 줄마다 결과 숫자 or 실패 이유
     for d, src, i in search_logs(lines):
         for s, (cells, j) in src.items():
@@ -579,9 +627,9 @@ def check_topic(cfg, topic):
         ids_all = set()
         for r in rows:
             ids_all |= norm_ids(r.get("ID", ""))
-        for _, cells in core_papers(lines):
-            if norm_ids(cells[1]) and not (norm_ids(cells[1]) & ids_all):
-                warns.append("[%s] 핵심 논문 '%s' 가 최신 표에 없다 → 검색식 · 소스를 다시 본다" % (topic, cells[0]))
+        for c in cores:
+            if norm_ids(c["ID"]) and not (norm_ids(c["ID"]) & ids_all):
+                warns.append("[%s] 핵심 논문 '%s' 가 최신 표에 없다 → 검색식 · 소스를 다시 본다" % (topic, c["논문"]))
     return errs, warns, nrows
 
 

@@ -104,9 +104,9 @@ python <repo>/skills/literature-search/scripts/litsearch.py check
 
 | 단계 | 명령 | 기대 결과 |
 |---|---|---|
-| 1 | `new at2_fate_determine --question … --date 2026-12-15` → 3축 · 핵심 논문 3편 · 검색식 채움 | topic.md 섹션 7개 |
+| 1 | `new at2_fate_determine --question … --date 2026-12-15` → 3축 · 출처 · 핵심 논문 3편 · 검색식 채움 | topic.md 섹션 7개 · `프로젝트 설명: …/PROJECT.md` |
 | 2 | `init at2_fate_determine --date 2026-12-15` → 소스 줄 채움 | `### 2026-12-15 — 첫 검색, 기간 제한 없음` |
-| 3 | `save at2_fate_determine inputs/new-2026-12-15.example.csv --date 2026-12-15` | `…_2026-12-15.csv` 5줄 · 0 · 4 · 1. **경고: 핵심 논문 1편이 표에 없다 — 가상 핵심 C** |
+| 3 | `save at2_fate_determine inputs/new-2026-12-15.example.csv --date 2026-12-15` | `…_2026-12-15.csv` 5줄 · 0 · 4 · 1. **경고: 핵심 논문 1편이 표에 없다 — 가상 핵심 C**, 리뷰 출처인데 검색이 놓친 것 → 회귀용 1편 승인해 추가 |
 | 4 | `init … --date 2026-12-22` → bioRxiv 줄만 실패 | 새 기록이 위에 |
 | 5 | `save at2_fate_determine inputs/new-2026-12-22.example.csv --date 2026-12-22` | `…_2026-12-22_updated.csv` 8줄 · 새것 3 · 이미 있던 것 1 · preprint → 출판 1. 핵심 논문 전부 O |
 
@@ -123,6 +123,8 @@ python <repo>/skills/literature-search/scripts/litsearch.py check
 | L7 | 정렬 | 같음 의심 → 부분 → 인접, 같은 등급 안은 최신 날짜부터 |
 | L8 | 설정 없는 빈 폴더에서 `new` · `init` · `last` | 기본 소스 9개, 모두 `제한 없음` |
 | L9 | CSV 첫 3바이트 | UTF-8 BOM |
+| L10 | `last` | 핵심 논문 `4편 · 사각지대 검사용 3편` — 출처 사용자 · 리뷰 = 사각지대, 회귀용은 따로. 끝에 `프로젝트 설명: <경로>` |
+| L11 | PROJECT.md 없음 | `프로젝트 설명: 없음 — PROJECT.md`. 멈추지 않는다 |
 
 예외 경로 — 전부 exit code 1, 전부 모아 한 번에
 
@@ -139,6 +141,9 @@ python <repo>/skills/literature-search/scripts/litsearch.py check
 | LE9 | 이력 판정 `좋음` · 차별점 빔 | `판정 '좋음' 는 계속 · 조정 · 전환 · 대기 중 하나` · `'차별점' 이 비었다 — 새것이 없으면 '변화 없음'` |
 | LE10 | topic.md 섹션 없음 | `topic.md 에 '## 놓친 것' 가 없다` |
 | LE11 | 주제 이름 `AT2-Fate` · 없는 주제 | `주제 이름 'AT2-Fate' 는 영어 소문자 · 숫자 · _ · - 만` · `주제 없음: nope — 먼저 litsearch.py new …` |
+| LE13 | 3축 `출처` 빔 | `[주제] 3축 '출처' 가 비었다` |
+| LE14 | 핵심 논문 출처 `내가 골랐음` · 칸 3개 | `출처 '내가 골랐음' 는 '사용자' · '리뷰: <리뷰 논문>' · '첫 검색 승인 — 회귀용' 중 하나` · `칸은 논문 · ID · 출처 · 마지막 확인` |
+| LE15 | 핵심 논문이 전부 회귀용 | **경고만** `사각지대 검사 없음 — 사용자 · 리뷰 출처 핵심 논문이 하나도 없다. 핵심 논문 O 는 놓친 것이 없다는 뜻이 아니다` |
 | LE12 | 핵심 논문이 최신 표에 없음 | **실패가 아니라 경고** `경고: … 핵심 논문 '…' 가 최신 표에 없다` — 표는 저장하고 원인을 찾게 한다 |
 
 아직 검증하지 않은 것
