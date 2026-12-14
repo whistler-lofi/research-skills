@@ -98,24 +98,24 @@ cp -r skills/literature-search/examples/sample-project /tmp/l1 && cd /tmp/l1
 python <repo>/skills/literature-search/scripts/litsearch.py check
 ```
 
-기대 출력: `통과 — 주제 1개 · 표 8줄`
+기대 출력: `통과 — 주제 1개 · 표 9줄`
 
 예시를 처음부터 다시 만드는 순서 — 빈 폴더에 `.research-skills.yml` · `inputs/` 만 두고
 
 | 단계 | 명령 | 기대 결과 |
 |---|---|---|
-| 1 | `new at2_fate_determine --question … --date 2026-12-15` → 3축 · 출처 · 핵심 논문 3편 · 검색식 채움 | topic.md 섹션 7개 · `프로젝트 설명: …/PROJECT.md` |
+| 1 | `new at2_fate_determine --question … --date 2026-12-15 --reviews` → 3축 · 출처 · 핵심 논문 3편 · 검색식 채움 | topic.md 섹션 7개 · `프로젝트 설명: …/PROJECT.md` |
 | 2 | `init at2_fate_determine --date 2026-12-15` → 소스 줄 채움 | `### 2026-12-15 — 첫 검색, 기간 제한 없음` |
 | 3 | `save at2_fate_determine inputs/new-2026-12-15.example.csv --date 2026-12-15` | `…_2026-12-15.csv` 5줄 · 0 · 4 · 1. **경고: 핵심 논문 1편이 표에 없다 — 가상 핵심 C**, 리뷰 출처인데 검색이 놓친 것 → 회귀용 1편 승인해 추가 |
 | 4 | `init … --date 2026-12-22` → bioRxiv 줄만 실패 | 새 기록이 위에 |
-| 5 | `save at2_fate_determine inputs/new-2026-12-22.example.csv --date 2026-12-22` | `…_2026-12-22_updated.csv` 8줄 · 새것 3 · 이미 있던 것 1 · preprint → 출판 1. 핵심 논문 전부 O |
+| 5 | `save at2_fate_determine inputs/new-2026-12-22.example.csv --date 2026-12-22` | `…_2026-12-22_updated.csv` 9줄 · 새것 4 · 이미 있던 것 1 · preprint → 출판 1. 1 · 6 · 2, Review 1편. 핵심 논문 전부 O |
 
 정상 경로
 
 | # | 입력 | 기대 결과 |
 |---|---|---|
 | L1 | `topics` | 주제 · 질문 · 최신 표 · 등급 개수 |
-| L2 | `last at2_fate_determine 2026-12-29` | 소스별 시작일 — bioRxiv 만 `2026-12-15`, 나머지 `2026-12-22`. 검색식 · 핵심 논문 O 2026-12-22 |
+| L2 | `last at2_fate_determine 2026-12-29` | `리뷰: 포함`. 소스별 시작일 — bioRxiv 만 `2026-12-15`, 나머지 `2026-12-22`. 검색식 · 핵심 논문 O 2026-12-22 |
 | L3 | `seen at2_fate_determine PMID:99000204 doi:10.1101/2026.09.01.900201 https://example.org/ats2026/abstract-123/ GSE:999` | 이미 표에 있음 3 · 새것 1. DOI 대소문자 · URL 끝 `/` · `https://` 무시 |
 | L4 | 같은 날 `save … --date 2026-12-22` 다시, CSV 없이 | 그날 파일을 고친다. 새 파일 X. 그날 처음 본 줄은 계속 `새것` |
 | L5 | `save … --date 2026-12-29`, CSV 없이 | `…_2026-12-29_updated.csv` 8줄 · 새것 0 · 이력 줄 추가 → 차별점 비어 `check` 실패 |
@@ -125,6 +125,9 @@ python <repo>/skills/literature-search/scripts/litsearch.py check
 | L9 | CSV 첫 3바이트 | UTF-8 BOM |
 | L10 | `last` | 핵심 논문 `4편 · 사각지대 검사용 3편` — 출처 사용자 · 리뷰 = 사각지대, 회귀용은 따로. 끝에 `프로젝트 설명: <경로>` |
 | L11 | PROJECT.md 없음 | `프로젝트 설명: 없음 — PROJECT.md`. 멈추지 않는다 |
+| L12 | `new t2 --question q` — `--reviews` 없이 | topic.md `- 리뷰: 제외` |
+| L13 | `리뷰: 포함` → `제외` 로 바꾸고 `save` | `리뷰: 제외 → 지난 표의 리뷰 1편을 이번 표에서 뺐다`. 지난 파일의 Review 줄은 그대로 |
+| L14 | `topics` | 끝에 `리뷰 포함 1편` |
 
 예외 경로 — 전부 exit code 1, 전부 모아 한 번에
 
@@ -144,6 +147,10 @@ python <repo>/skills/literature-search/scripts/litsearch.py check
 | LE13 | 3축 `출처` 빔 | `[주제] 3축 '출처' 가 비었다` |
 | LE14 | 핵심 논문 출처 `내가 골랐음` · 칸 3개 | `출처 '내가 골랐음' 는 '사용자' · '리뷰: <리뷰 논문>' · '첫 검색 승인 — 회귀용' 중 하나` · `칸은 논문 · ID · 출처 · 마지막 확인` |
 | LE15 | 핵심 논문이 전부 회귀용 | **경고만** `사각지대 검사 없음 — 사용자 · 리뷰 출처 핵심 논문이 하나도 없다. 핵심 논문 O 는 놓친 것이 없다는 뜻이 아니다` |
+| LE16 | 논문 · preprint 인데 `논문 유형` 빔 · `Paper` | `종류 '논문' 는 논문 유형 Article · Review 중 하나를 채운다 — ''` |
+| LE17 | 학회 · 과제 · 데이터에 `논문 유형` | `종류 '학회' 는 논문 유형을 비운다 — 논문 · preprint 만` |
+| LE18 | `리뷰: 제외` 주제에 Review 줄 | `Review 인데 이 주제는 '리뷰: 제외' — 사용자가 '리뷰 포함' 이라고 할 때만` |
+| LE19 | 주제 `리뷰: 가끔` | `주제 '리뷰' 는 포함 · 제외 중 하나 — '가끔'` |
 | LE12 | 핵심 논문이 최신 표에 없음 | **실패가 아니라 경고** `경고: … 핵심 논문 '…' 가 최신 표에 없다` — 표는 저장하고 원인을 찾게 한다 |
 
 아직 검증하지 않은 것

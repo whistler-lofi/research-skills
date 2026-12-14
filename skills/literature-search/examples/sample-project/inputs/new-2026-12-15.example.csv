@@ -1,6 +1,6 @@
-등급,제목,저자,날짜,종류,게재처,ID,링크,질문 겹침,대상 겹침,방법 겹침,겹치는 점,다른 점
-부분,가상 핵심 A — 손상 폐 Krt8 전이 상태 single-cell 지도,Kim et al.,2020-07-01,논문,가상 저널 A,PMID:99000101,,O,O,X,같은 질문 · 같은 대상,trajectory 없이 상태 정의까지
-부분,가상 핵심 B — AT2 lineage tracing 으로 본 AT1 재생,Lee et al.,2020-07-15,논문,가상 저널 B,PMID:99000102,,O,X,O,같은 질문 · lineage tracing,급성 손상만 → chronic 없음
-부분,가상 — 만성 섬유화에서 AT2 fate probability 비교,Park et al.,2026-09-03,preprint,bioRxiv,DOI:10.1101/2026.09.01.900201,,X,O,O,같은 대상 · Palantir 계열 fate 추론,섬유화 진행 정도가 질문 → 분화 인자 X
-부분,가상 — AT2 재생 실패 기전 연구 과제,Choi lab,2025-04-01,과제,NIH RePORTER,R01HL999001,https://reporter.nih.gov/,O,O,X,같은 질문 · 같은 대상,과제 설명 수준 → 방법 미상
-인접,가상 — 기관지 상피 trajectory 비교,Jung et al.,2026-11-10,논문,가상 저널 C,PMID:99000203,,X,X,O,scRNA trajectory,기관지 상피 · AT2 아님
+등급,제목,저자,날짜,종류,논문 유형,게재처,ID,링크,질문 겹침,대상 겹침,방법 겹침,겹치는 점,다른 점
+부분,가상 핵심 A — 손상 폐 Krt8 전이 상태 single-cell 지도,Kim et al.,2020-07-01,논문,Article,가상 저널 A,PMID:99000101,,O,O,X,같은 질문 · 같은 대상,trajectory 없이 상태 정의까지
+부분,가상 핵심 B — AT2 lineage tracing 으로 본 AT1 재생,Lee et al.,2020-07-15,논문,Article,가상 저널 B,PMID:99000102,,O,X,O,같은 질문 · lineage tracing,급성 손상만 → chronic 없음
+부분,가상 — 만성 섬유화에서 AT2 fate probability 비교,Park et al.,2026-09-03,preprint,Article,bioRxiv,DOI:10.1101/2026.09.01.900201,,X,O,O,같은 대상 · Palantir 계열 fate 추론,섬유화 진행 정도가 질문 → 분화 인자 X
+부분,가상 — AT2 재생 실패 기전 연구 과제,Choi lab,2025-04-01,과제,,NIH RePORTER,R01HL999001,https://reporter.nih.gov/,O,O,X,같은 질문 · 같은 대상,과제 설명 수준 → 방법 미상
+인접,가상 — 기관지 상피 trajectory 비교,Jung et al.,2026-11-10,논문,Article,가상 저널 C,PMID:99000203,,X,X,O,scRNA trajectory,기관지 상피 · AT2 아님

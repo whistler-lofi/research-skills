@@ -8,7 +8,8 @@
 
 사용법
   python litsearch.py topics                      주제 목록 — 최신 표 · 마지막 검색 · 등급 개수
-  python litsearch.py new TOPIC --question Q      주제 폴더 + topic.md 뼈대
+  python litsearch.py new TOPIC --question Q [--reviews]
+                                                  주제 폴더 + topic.md 뼈대. --reviews = 리뷰 포함
   python litsearch.py last TOPIC [DATE]           소스별 검색 시작일 · 검색식 · 핵심 논문 상태
   python litsearch.py init TOPIC [--date DATE]    topic.md 에 오늘 검색 기록 표 뼈대
   python litsearch.py seen TOPIC ID [ID ...]      새것 / 이미 표에 있음 으로 나눠 찍는다
@@ -30,12 +31,15 @@ DEFAULT_SOURCES = ["PubMed", "Europe PMC", "Europe PMC preprint", "bioRxiv", "me
                    "학회 초록", "NIH RePORTER", "GEO", "인용 추적"]
 DEFAULTS = {"literature_dir": "daily/literature", "literature_sources": DEFAULT_SOURCES, "project_file": "PROJECT.md"}
 
-COLUMNS = ["상태", "등급", "제목", "저자", "날짜", "종류", "게재처", "ID", "링크",
+COLUMNS = ["상태", "등급", "제목", "저자", "날짜", "종류", "논문 유형", "게재처", "ID", "링크",
            "질문 겹침", "대상 겹침", "방법 겹침", "겹치는 점", "다른 점", "처음 본 날"]
 REQUIRED = ["등급", "제목", "날짜", "종류", "ID", "질문 겹침", "대상 겹침", "방법 겹침", "겹치는 점", "다른 점"]
 AXES = ["질문 겹침", "대상 겹침", "방법 겹침"]
 GRADES = {"같음 의심": 3, "부분": 2, "인접": 1}          # 등급 = O 개수. 0개 = 무관 → 표에 넣지 않는다
 KINDS = ["논문", "preprint", "학회", "과제", "데이터", "웹"]
+PAPER_KINDS = ("논문", "preprint")                   # 논문 유형을 채우는 종류
+PAPER_TYPES = ["Article", "Review"]
+REVIEW_OPTS = ["포함", "제외"]
 VERDICTS = ["계속", "조정", "전환", "대기"]
 SECTIONS = ["주제", "3축", "핵심 논문", "검색식", "검색 기록", "이력", "놓친 것"]
 EMPTY = ("", "-", "—", "…")
@@ -187,7 +191,7 @@ def write_csv(path, rows):
             w.writerow({c: r.get(c, "") for c in COLUMNS})
 
 
-def row_errors(rows, where, need_state=True):
+def row_errors(rows, where, need_state=True, reviews="포함"):
     errs, seen = [], {}
     for i, r in enumerate(rows, 2):            # 1행 = 머리
         tag = "%s:%d" % (where, i)
@@ -207,6 +211,13 @@ def row_errors(rows, where, need_state=True):
         k = r.get("종류", "")
         if k and k not in KINDS:
             errs.append("[%s] 종류 '%s' 는 %s 중 하나" % (tag, k, " · ".join(KINDS)))
+        pt = r.get("논문 유형", "")
+        if k in PAPER_KINDS and pt not in PAPER_TYPES:
+            errs.append("[%s] 종류 '%s' 는 논문 유형 %s 중 하나를 채운다 — '%s'" % (tag, k, " · ".join(PAPER_TYPES), pt))
+        elif k and k not in PAPER_KINDS and pt not in EMPTY:
+            errs.append("[%s] 종류 '%s' 는 논문 유형을 비운다 — 논문 · preprint 만" % (tag, k))
+        if reviews == "제외" and pt == "Review":
+            errs.append("[%s] Review 인데 이 주제는 '리뷰: 제외' — 사용자가 '리뷰 포함' 이라고 할 때만" % tag)
         for c in ("날짜", "처음 본 날"):
             v = r.get(c, "")
             if v and not RE_DATE.match(v):
@@ -276,6 +287,12 @@ def table_rows(lines, a, b):
             continue
         out.append((i, cells))
     return out
+
+
+def topic_reviews(lines):
+    """주제 섹션 '리뷰: 포함 · 제외'. 없으면 제외"""
+    a, b = section_range(lines, "주제")
+    return kv_in(lines, a, b).get("리뷰", "제외") if a is not None else "제외"
 
 
 def search_logs(lines):
@@ -396,15 +413,17 @@ def cmd_topics(cfg):
         if p:
             _, rows = read_csv(p)
             c = grade_counts(rows)
-            print("%s — %s\n  최신 표 %s · 같음 의심 %d · 부분 %d · 인접 %d" % (t, q, os.path.basename(p), *c))
+            nrev = sum(r.get("논문 유형") == "Review" for r in rows)
+            print("%s — %s\n  최신 표 %s · 같음 의심 %d · 부분 %d · 인접 %d · 리뷰 %s %d편"
+                  % (t, q, os.path.basename(p), *c, topic_reviews(lines), nrev))
         else:
             print("%s — %s\n  표 없음" % (t, q))
 
 
-def skeleton(topic, question, date):
+def skeleton(topic, question, date, reviews="제외"):
     return "\n".join([
         "# %s" % topic, "",
-        "## 주제", "- 질문: %s" % question, "- 만든 날: %s" % date, "- 최신 표: 없음", "",
+        "## 주제", "- 질문: %s" % question, "- 만든 날: %s" % date, "- 리뷰: %s" % reviews, "- 최신 표: 없음", "",
         "## 3축 — 겹침을 판단하는 기준",
         "- 질문: ", "- 대상: ", "- 방법: ", "- 출처: ", "",
         "## 핵심 논문 — 검색이 제대로 됐는지 보는 기준",
@@ -417,7 +436,7 @@ def skeleton(topic, question, date):
     ])
 
 
-def cmd_new(cfg, topic, question, date):
+def cmd_new(cfg, topic, question, date, reviews=False):
     d = topic_dir(cfg, topic)
     p = os.path.join(d, "topic.md")
     if os.path.exists(p):
@@ -425,8 +444,9 @@ def cmd_new(cfg, topic, question, date):
     if not question:
         raise FormatError("--question 이 필요하다 — 주제 질문 한 줄")
     os.makedirs(d, exist_ok=True)
-    open(p, "w", encoding="utf-8", newline="").write(skeleton(topic, question, date.isoformat()))
-    print("만듦: %s — 3축 · 핵심 논문 · 검색식을 채운다" % p)
+    rv = "포함" if reviews else "제외"
+    open(p, "w", encoding="utf-8", newline="").write(skeleton(topic, question, date.isoformat(), rv))
+    print("만듦: %s — 리뷰 %s. 3축 · 핵심 논문 · 검색식을 채운다" % (p, rv))
     pf = project_file(cfg)
     print("프로젝트 설명: %s" % (pf + " → 3축 초안 · 핵심 논문을 여기서 먼저" if pf else "없음 — %s" % cfg["project_file"]))
 
@@ -436,6 +456,7 @@ def cmd_last(cfg, topic, today):
     lines = read_md(p)
     a, b = section_range(lines, "주제")
     print("주제: %s — %s" % (topic, kv_in(lines, a, b).get("질문", "-")))
+    print("리뷰: %s" % topic_reviews(lines))
     d, cp = latest_csv(cfg, topic)
     if cp:
         _, rows = read_csv(cp)
@@ -506,6 +527,11 @@ def cmd_save(cfg, topic, new_csv, date):
     base = []
     if files:
         base = read_csv(files[-1][1])[1]
+    n_rev_drop = 0
+    if topic_reviews(read_md(p)) == "제외":
+        # 리뷰 포함 → 제외 로 바꾼 주제 → 새 표에서 리뷰를 뺀다. 지난 파일은 그대로
+        kept = [r for r in base if r.get("논문 유형") != "Review"]
+        n_rev_drop = len(base) - len(kept); base = kept
     added = []
     if new_csv:
         if not os.path.exists(new_csv):
@@ -514,7 +540,7 @@ def cmd_save(cfg, topic, new_csv, date):
         miss = [c for c in REQUIRED if c not in cols]
         if miss:
             raise FormatError("%s 에 열이 없다: %s — 열 이름은 %s" % (new_csv, " · ".join(miss), " · ".join(COLUMNS)))
-        errs = row_errors(added, os.path.basename(new_csv), need_state=False)
+        errs = row_errors(added, os.path.basename(new_csv), need_state=False, reviews=topic_reviews(read_md(p)))
         if errs:
             print("\n".join(errs)); raise SystemExit(1)
     have = {}
@@ -559,6 +585,8 @@ def cmd_save(cfg, topic, new_csv, date):
     print("저장: %s — %d줄 · 새것 %d · 이미 있던 것 %d" % (out, len(rows), n_new, n_dup)
           + (" · preprint → 출판 %d" % n_pub if n_pub else ""))
     print("  같음 의심 %d · 부분 %d · 인접 %d" % tuple(grade_counts(rows)))
+    if n_rev_drop:
+        print("  리뷰: 제외 → 지난 표의 리뷰 %d편을 이번 표에서 뺐다" % n_rev_drop)
     if missing:
         print("경고: 핵심 논문 %d편이 표에 없다 — %s → 검색식 · 소스를 다시 본다" % (len(missing), " · ".join(missing)))
     print("다음: topic.md 이력의 %s 차별점을 채우고 check" % ds)
@@ -574,8 +602,11 @@ def check_topic(cfg, topic):
     if errs:
         return errs, warns, 0
     a, b = section_range(lines, "주제")
-    if kv_in(lines, a, b).get("질문", "") in EMPTY:
+    kv0 = kv_in(lines, a, b)
+    if kv0.get("질문", "") in EMPTY:
         errs.append("[%s] 주제 '질문' 이 비었다 (%s)" % (topic, p))
+    if kv0.get("리뷰", "") not in REVIEW_OPTS:
+        errs.append("[%s] 주제 '리뷰' 는 %s 중 하나 — '%s' (%s)" % (topic, " · ".join(REVIEW_OPTS), kv0.get("리뷰", ""), p))
     a, b = section_range(lines, "3축")
     kv = kv_in(lines, a, b)
     for k in ("질문", "대상", "방법", "출처"):
@@ -608,7 +639,7 @@ def check_topic(cfg, topic):
         miss = [c for c in COLUMNS if c not in cols]
         if miss:
             errs.append("[%s] %s 에 열이 없다: %s" % (topic, os.path.basename(cp), " · ".join(miss)))
-        errs += row_errors(rows, os.path.basename(cp))
+        errs += row_errors(rows, os.path.basename(cp), reviews=topic_reviews(lines))
         # 이력 — 최신 표 줄의 숫자 · 차별점 · 판정
         a, b = section_range(lines, "이력")
         hist = {cells[0]: (cells, i) for i, cells in table_rows(lines, a, b)}
@@ -667,7 +698,8 @@ def main(argv):
         cmd_topics(cfg)
     elif cmd == "new":
         ap.add_argument("topic"); ap.add_argument("--question", default=""); ap.add_argument("--date")
-        a = ap.parse_args(rest); cmd_new(cfg, a.topic, a.question, parse_date(a.date))
+        ap.add_argument("--reviews", action="store_true")
+        a = ap.parse_args(rest); cmd_new(cfg, a.topic, a.question, parse_date(a.date), a.reviews)
     elif cmd == "last":
         ap.add_argument("topic"); ap.add_argument("date", nargs="?")
         a = ap.parse_args(rest); cmd_last(cfg, a.topic, parse_date(a.date))
