@@ -13,13 +13,10 @@ slide_h_in: 7.5
 backlog_file: daily/backlog.md   # 미해결 목록. start · wrapup 이 같이 쓴다
 ticktick_project: ""             # 미해결 항목을 알림용으로 넣을 TickTick 프로젝트 이름. 빈값 = 안 씀
 
-# literature-search — 실제 연구 주제는 프로젝트 쪽 이 파일에만. 공개 저장소에 적지 않는다
-literature_dir: daily/literature        # 문헌 확인 기록. 달마다 md 1개
-literature_question: ""                 # 지금 연구 질문 한 줄. 매주 예약 작업은 이것만 쓴다
-literature_queries: []                  # PubMed 검색식 목록. 예: ['"alveolar" AND fibrosis AND scRNA-seq']
-literature_keywords: []                 # bioRxiv 처럼 검색어를 못 받는 곳에서 거르는 단어
-literature_biorxiv_categories: []       # bioRxiv 분야. 예: [bioinformatics, genomics]
-literature_lookback_days: 30            # 첫 확인 때 거슬러 보는 날 수
+# literature-search — 주제별 검색식 · 3축 · 핵심 논문은 각 주제 폴더의 topic.md 에
+literature_dir: daily/literature        # 주제 폴더를 두는 곳
+literature_sources:                     # 매번 도는 소스 = topic.md 검색 기록 표의 줄
+  [PubMed, Europe PMC, Europe PMC preprint, bioRxiv, medRxiv, 학회 초록, NIH RePORTER, GEO, 인용 추적]
 
 # 종류 · 세부종류
 #   종류 = 그날 질문에 어떻게 답했는가. 질문의 '종류' 필드에 이 이름 중 하나를 적는다

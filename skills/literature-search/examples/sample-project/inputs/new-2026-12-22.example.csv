@@ -1,0 +1,5 @@
+등급,제목,저자,날짜,종류,게재처,ID,링크,질문 겹침,대상 겹침,방법 겹침,겹치는 점,다른 점
+같음 의심,가상 — acute vs chronic 손상에서 AT2 fate 결정 전사인자,Han et al.,2026-12-18,preprint,Europe PMC preprint,DOI:10.1101/2026.12.16.900301,,O,O,O,세 축 모두,초록만 봄 → 시간축 · 전사인자 검증 여부 원문 확인
+부분,가상 핵심 C — ADI 상태의 정의,Choi et al.,2020-07-20,논문,가상 저널 D,PMID:99000103,,O,O,X,같은 질문 · 같은 대상,상태 정의 · 마커 중심
+부분,가상 — 만성 섬유화에서 AT2 fate probability 비교,Park et al.,2026-12-19,논문,가상 저널 E,PMID:99000204 / DOI:10.1101/2026.09.01.900201,,X,O,O,같은 대상 · fate 추론,preprint 의 출판본
+인접,가상 — ATS 2026 초록 AT2 전이 상태 공간 전사체,Yoon et al.,2026-05-17,학회,ATS 2026,https://example.org/ats2026/abstract-123,,X,O,X,같은 대상,spatial · 정적 비교

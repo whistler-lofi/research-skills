@@ -18,7 +18,7 @@ Exploration → Analysis → Conclusion → Documentation → Knowledge accumula
 | [memo](skills/memo/SKILL.md) | skill | 떠오른 할 일 · 아이디어 → 묻지 않고 미해결 목록에 한 줄 |
 | [daily-research-start](skills/daily-research-start/SKILL.md) | skill | 지난번 여기까지 → 오늘 질문 하나 + 15분 첫 행동, 5분 안에 시작 |
 | [daily-research-wrapup](skills/daily-research-wrapup/SKILL.md) | skill | 하루 연구 → 질문별 결론 → 주간 md + pptx |
-| [literature-search](skills/literature-search/SKILL.md) | skill | 지금 질문이 어디까지 알려졌나 → 새 논문 겹침 등급 · 차별점 → 달별 md |
+| [literature-search](skills/literature-search/SKILL.md) | skill | 주제 → 논문 · preprint · 학회 · 과제 · 데이터까지 비슷한 연구 → 세 축 비교 → 주제별 날짜 CSV |
 | [발산에서 수렴으로 v2](guides/convergent_thinking_v2.md) | guide | 구조화 → 수렴 → 종결 사고 훈련 ([docx](guides/convergent_thinking_v2.docx) · [pptx](guides/convergent_thinking_v2.pptx) · [v1](guides/convergent_thinking.md)) |
 
 - skill: AI 가 읽고 실행
@@ -57,7 +57,7 @@ pip install pyyaml python-pptx Pillow
 - 언제든 → AI 에게 **"메모: …"** → 미해결 목록에 적고 끝
 - 아침 → AI 에게 **"오늘 시작"** → 지난번 여기까지 · 오늘 질문 · 첫 행동
 - 퇴근 → AI 에게 **"오늘 정리해줘"** → 계획 대비 실제 · 질문별 결론 → 주간 pptx
-- 단계 넘어가기 전 · 매주 → AI 에게 **"문헌 확인"** → 새 논문 겹침 등급 · 차별점 → 계속 · 조정 · 전환
+- 주제가 궁금할 때 · 매주 → AI 에게 **"문헌 검색: 주제"** → 비슷한 연구 비교표 & 빈 곳 → 같은 주제 다시 = 새것만 더해 새 날짜 표
 - 직접 실행:
 
 ```bash
@@ -65,8 +65,8 @@ python .claude/skills/daily-research-start/scripts/rstart.py last       # 지난
 python .claude/skills/daily-research-start/scripts/rstart.py backlog    # 미해결 목록
 python .claude/skills/daily-research-wrapup/scripts/rwrap.py init       # 이번 주 md 생성
 python .claude/skills/daily-research-wrapup/scripts/rwrap.py build      # md → pptx
-python .claude/skills/literature-search/scripts/litsearch.py last       # 지난 확인 · 다음 확인 기간 · 검색식
-python .claude/skills/literature-search/scripts/litsearch.py check      # 문헌 확인 기록 형식 검사
+python .claude/skills/literature-search/scripts/litsearch.py topics     # 문헌 검색 주제 목록 · 최신 표
+python .claude/skills/literature-search/scripts/litsearch.py check      # 주제 카드 · 표 형식 & 핵심 논문 검사
 ```
 
 ## 폴더

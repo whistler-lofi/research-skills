@@ -8,7 +8,7 @@
     {
       "name": "research-toolkit",
       "source": "./",
-      "description": "주제에 종속되지 않는 연구 운영 skill — 하루 정리 · 문헌 확인, (예정) 가설 평가·분석 검증"
+      "description": "주제에 종속되지 않는 연구 운영 skill — 하루 정리 · 문헌 검색, (예정) 가설 평가·분석 검증"
     }
   ]
 }

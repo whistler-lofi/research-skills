@@ -1,59 +1,60 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""literature-search — '어디까지 알려졌나' 확인 기록 관리.
+"""literature-search — 주제별 비슷한 연구 비교표 관리.
 
-검색은 AI 가 가진 도구로 한다 — PubMed · bioRxiv connector, 웹 검색 등.
-이 스크립트는 검색하지 않는다. 확인 기록을 쌓고, 이미 본 논문을 거르고, 형식을 검사한다.
-AI 없이도 혼자 돈다.
+검색은 AI 가 가진 도구로 한다 — PubMed · Europe PMC · bioRxiv connector, 웹 검색 등.
+이 스크립트는 검색하지 않는다. 주제 폴더를 만들고, 이미 본 것을 거르고,
+날짜별 CSV 를 합쳐 저장하고, 형식 · 핵심 논문을 검사한다. AI 없이도 혼자 돈다.
 
 사용법
-  python litsearch.py last                        마지막 확인 · 다음 확인 기간 · 검색식 · 이미 본 논문 수
-  python litsearch.py seen ID [ID ...]            이미 기록된 논문인지 — 새것 / 이미 봄 으로 나눠 찍는다
-  python litsearch.py init [--question Q] [--date DATE]
-                                                  그 달 md 에 확인 블록 뼈대를 쓴다. 같은 날짜가 있으면 안 쓴다
-  python litsearch.py check [FILE]                형식 검사. 생략 시 기록 폴더의 md 전부
-  python litsearch.py path [DATE]                 그 달 md 경로
+  python litsearch.py topics                      주제 목록 — 최신 표 · 마지막 검색 · 등급 개수
+  python litsearch.py new TOPIC --question Q      주제 폴더 + topic.md 뼈대
+  python litsearch.py last TOPIC [DATE]           소스별 검색 시작일 · 검색식 · 핵심 논문 상태
+  python litsearch.py init TOPIC [--date DATE]    topic.md 에 오늘 검색 기록 표 뼈대
+  python litsearch.py seen TOPIC ID [ID ...]      새것 / 이미 표에 있음 으로 나눠 찍는다
+  python litsearch.py save TOPIC [NEW.csv] [--date DATE]
+                                                  최신 표 + 새 줄 → <TOPIC>_<DATE>[_updated].csv
+                                                  topic.md 의 최신 표 · 핵심 논문 · 이력을 갱신
+  python litsearch.py check [TOPIC]               형식 검사. 생략 시 주제 전부
 
-ID = PMID:12345678 · DOI:10.1101/2026.12.01.123456 · 숫자만 쓰면 PMID 로 본다
-DATE = YYYY-MM-DD, 생략 시 오늘
+TOPIC = 영어 소문자 · 숫자 · _ · -   예: at2_fate_determine
+ID    = PMID:123 · DOI:10.1101/… · GSE123 · 과제 번호 · URL. 한 연구의 여러 판은 ' / ' 로
+DATE  = YYYY-MM-DD, 생략 시 오늘
 """
-import sys, os, re, glob, argparse, datetime as dt
+import sys, os, re, csv, glob, argparse, datetime as dt
 
 CONFIG_NAME = ".research-skills.yml"
-DEFAULTS = {
-    "literature_dir": "daily/literature",
-    "literature_question": "",
-    "literature_queries": [],
-    "literature_keywords": [],
-    "literature_biorxiv_categories": [],
-    "literature_lookback_days": 30,
-}
-LIST_KEYS = ("literature_queries", "literature_keywords", "literature_biorxiv_categories")
+DEFAULT_SOURCES = ["PubMed", "Europe PMC", "Europe PMC preprint", "bioRxiv", "medRxiv",
+                   "학회 초록", "NIH RePORTER", "GEO", "인용 추적"]
+DEFAULTS = {"literature_dir": "daily/literature", "literature_sources": DEFAULT_SOURCES}
 
-GRADES = ("같음 의심", "부분", "인접")          # 논문 블록에 쓰는 등급. 무관은 '무관' 필드에 ID 만
-VERDICTS = ("계속", "조정", "전환", "대기")      # 판정 — 사람이 정한다. AI 는 '대기' 만 쓴다
-BLOCK_FIELDS = ("질문", "기간", "검색", "확인 못 함", "요약", "차별점", "판정")
-PAPER_FIELDS = ("출처", "날짜", "등급", "겹치는 점", "다른 점")
-OPTIONAL_EMPTY = ("무관",)                      # 비어도 되는 필드
+COLUMNS = ["상태", "등급", "제목", "저자", "날짜", "종류", "게재처", "ID", "링크",
+           "질문 겹침", "대상 겹침", "방법 겹침", "겹치는 점", "다른 점", "처음 본 날"]
+REQUIRED = ["등급", "제목", "날짜", "종류", "ID", "질문 겹침", "대상 겹침", "방법 겹침", "겹치는 점", "다른 점"]
+AXES = ["질문 겹침", "대상 겹침", "방법 겹침"]
+GRADES = {"같음 의심": 3, "부분": 2, "인접": 1}          # 등급 = O 개수. 0개 = 무관 → 표에 넣지 않는다
+KINDS = ["논문", "preprint", "학회", "과제", "데이터", "웹"]
+VERDICTS = ["계속", "조정", "전환", "대기"]
+SECTIONS = ["주제", "3축", "핵심 논문", "검색식", "검색 기록", "이력", "놓친 것"]
+EMPTY = ("", "-", "—", "…")
 
-RE_BLOCK = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s*확인\s*$")
-RE_PAPER = re.compile(r"^###\s*논문\s*[:：]\s*(.*?)\s*$")
-RE_KV = re.compile(r"^-\s*([^:：]+?)\s*[:：]\s*(.*)$")
+RE_TOPIC = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+RE_DATE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
+RE_LOGHEAD = re.compile(r"^###\s+(\d{4}-\d{2}-\d{2})\b(.*)$")
+RE_CSVNAME = re.compile(r"_(\d{4}-\d{2}-\d{2})(_updated)?\.csv$")
 RE_PMID = re.compile(r"PMID\s*[:：]?\s*(\d+)", re.I)
-RE_DOI = re.compile(r"DOI\s*[:：]?\s*(10\.\d{4,9}/[^\s,;·]+)", re.I)
-RE_PERIOD = re.compile(r"(\d{4}-\d{2}-\d{2})\s*~\s*(\d{4}-\d{2}-\d{2})")
-RE_COUNT = {g: re.compile(re.escape(g) + r"\s*(\d+)") for g in GRADES + ("무관",)}
+RE_DOI = re.compile(r"(?:DOI\s*[:：]?\s*|doi\.org/)?(10\.\d{4,9}/[^\s,;·|]+)", re.I)
 
 
 class FormatError(Exception):
     pass
 
 
-# ---------------------------------------------------------------- 설정
+# ---------------------------------------------------------------- 설정 · 경로
 
 def load_config():
     """현재 폴더부터 위로 올라가며 .research-skills.yml 을 모두 읽는다. 가까운 파일이 이긴다."""
-    cfg = {k: (list(v) if isinstance(v, list) else v) for k, v in DEFAULTS.items()}
+    cfg = {"literature_dir": DEFAULTS["literature_dir"], "literature_sources": list(DEFAULT_SOURCES)}
     here = os.getcwd()
     found, root, d = [], None, here
     while True:
@@ -78,16 +79,11 @@ def load_config():
             raise FormatError("%s 를 YAML 로 읽지 못했다: %s" % (p, e))
         if not isinstance(data, dict):
             continue
-        for k in DEFAULTS:
-            v = data.get(k)
-            if v is None:
-                continue
-            if k in LIST_KEYS:
-                cfg[k] = [str(x) for x in v] if isinstance(v, list) else [str(v)]
-            elif k == "literature_lookback_days":
-                cfg[k] = int(v)
-            else:
-                cfg[k] = str(v)
+        if data.get("literature_dir") is not None:
+            cfg["literature_dir"] = str(data["literature_dir"])
+        v = data.get("literature_sources")
+        if v:
+            cfg["literature_sources"] = [str(x) for x in v] if isinstance(v, list) else [str(v)]
     return cfg
 
 
@@ -95,259 +91,513 @@ def lit_dir(cfg):
     return os.path.join(cfg["_root"], cfg["literature_dir"])
 
 
-def month_md_path(cfg, date):
-    return os.path.join(lit_dir(cfg), date.strftime("%Y-%m") + ".md")
+def topic_dir(cfg, topic):
+    if not RE_TOPIC.match(topic):
+        raise FormatError("주제 이름 '%s' 는 영어 소문자 · 숫자 · _ · - 만 — 예: at2_fate_determine" % topic)
+    return os.path.join(lit_dir(cfg), topic)
 
 
-def all_md(cfg):
-    return sorted(glob.glob(os.path.join(lit_dir(cfg), "*.md")))
+def topic_md(cfg, topic):
+    return os.path.join(topic_dir(cfg, topic), "topic.md")
+
+
+def need_topic(cfg, topic):
+    p = topic_md(cfg, topic)
+    if not os.path.exists(p):
+        raise FormatError("주제 없음: %s — 먼저 litsearch.py new %s --question \"…\"" % (topic, topic))
+    return p
+
+
+def csv_files(cfg, topic):
+    """날짜순 [(date, path)]"""
+    out = []
+    for p in glob.glob(os.path.join(topic_dir(cfg, topic), topic + "_*.csv")):
+        m = RE_CSVNAME.search(os.path.basename(p))
+        if m:
+            out.append((m.group(1), p))
+    return sorted(out)
+
+
+def latest_csv(cfg, topic):
+    f = csv_files(cfg, topic)
+    return f[-1] if f else (None, None)
+
+
+def all_topics(cfg):
+    return sorted(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(lit_dir(cfg), "*", "topic.md")))
 
 
 # ---------------------------------------------------------------- ID
 
-def norm_id(s):
-    """'PMID:123' · 'pmid 123' · '123' → 'PMID:123', 'doi:10.1101/X' → 'DOI:10.1101/x'"""
+def norm_one(s):
     s = s.strip()
-    m = RE_DOI.search(s) or re.match(r"^(10\.\d{4,9}/\S+)$", s)
-    if m:
-        return "DOI:" + m.group(1).rstrip(".").lower()
+    if not s:
+        return None
     m = RE_PMID.search(s) or re.match(r"^(\d+)$", s)
     if m:
         return "PMID:" + m.group(1)
-    return None
+    m = RE_DOI.search(s)
+    if m:
+        return "DOI:" + m.group(1).rstrip(".").lower()
+    m = re.match(r"^(GSE|GSM|SRP|PRJNA|E-MTAB-)\s*[:：]?\s*(\w+)$", s, re.I)
+    if m:
+        return (m.group(1) + m.group(2)).upper()
+    s = re.sub(r"^https?://", "", s, flags=re.I).rstrip("/")
+    return s.lower()
 
 
-def ids_in(text):
-    out = ["PMID:" + x for x in RE_PMID.findall(text)]
-    out += ["DOI:" + x.rstrip(".").lower() for x in RE_DOI.findall(text)]
+def norm_ids(field):
+    """'PMID:1 / DOI:10.1101/x' → {'PMID:1', 'DOI:10.1101/x'}"""
+    out = set()
+    for part in re.split(r"\s+/\s+|\s*\|\s*|\s*;\s*", field or ""):
+        n = norm_one(part)
+        if n:
+            out.add(n)
     return out
 
 
-# ---------------------------------------------------------------- 읽기
+# ---------------------------------------------------------------- CSV
 
-def parse(path):
-    """확인 블록 목록. 블록 = {date, line, 필드: {..}, 논문: [{제목, line, 필드}]}"""
-    blocks, blk, cur = [], None, None
-    errors = []
-    in_comment = False
-    for i, ln in enumerate(open(path, encoding="utf-8"), 1):
-        ln = ln.rstrip("\n")
-        # <!-- … --> 안은 안내문 → 읽지 않는다
-        if in_comment:
-            if "-->" in ln:
-                in_comment = False
-            continue
-        if ln.lstrip().startswith("<!--"):
-            in_comment = "-->" not in ln
-            continue
-        m = RE_BLOCK.match(ln)
+def read_csv(path):
+    with open(path, encoding="utf-8-sig", newline="") as fh:
+        r = csv.DictReader(fh)
+        cols = r.fieldnames or []
+        rows = [dict((k.strip(), (v or "").strip()) for k, v in row.items() if k) for row in r]
+    return [c.strip() for c in cols], rows
+
+
+def write_csv(path, rows):
+    # utf-8-sig = BOM → Windows 엑셀에서 한글이 안 깨진다
+    with open(path, "w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=COLUMNS, extrasaction="ignore")
+        w.writeheader()
+        for r in rows:
+            w.writerow({c: r.get(c, "") for c in COLUMNS})
+
+
+def row_errors(rows, where, need_state=True):
+    errs, seen = [], {}
+    for i, r in enumerate(rows, 2):            # 1행 = 머리
+        tag = "%s:%d" % (where, i)
+        for c in REQUIRED + (["상태", "처음 본 날"] if need_state else []):
+            if r.get(c, "") in EMPTY:
+                errs.append("[%s] '%s' 가 비었다" % (tag, c))
+        g = r.get("등급", "")
+        if g and g not in GRADES:
+            errs.append("[%s] 등급 '%s' 는 %s 중 하나 — 무관은 표에 넣지 않는다" % (tag, g, " · ".join(GRADES)))
+        bad_axis = [a for a in AXES if r.get(a, "") not in ("O", "X", "")]
+        for a in bad_axis:
+            errs.append("[%s] '%s' 는 O · X 중 하나 — '%s'" % (tag, a, r[a]))
+        if g in GRADES and not bad_axis and all(r.get(a) for a in AXES):
+            n = sum(r[a] == "O" for a in AXES)
+            if n != GRADES[g]:
+                errs.append("[%s] 등급 '%s' = O %d개여야 하는데 O 가 %d개" % (tag, g, GRADES[g], n))
+        k = r.get("종류", "")
+        if k and k not in KINDS:
+            errs.append("[%s] 종류 '%s' 는 %s 중 하나" % (tag, k, " · ".join(KINDS)))
+        for c in ("날짜", "처음 본 날"):
+            v = r.get(c, "")
+            if v and not RE_DATE.match(v):
+                errs.append("[%s] %s '%s' 는 YYYY-MM-DD · YYYY-MM · YYYY" % (tag, c, v))
+        if need_state and r.get("상태") and r["상태"] not in ("새것", "기존"):
+            errs.append("[%s] 상태 '%s' 는 새것 · 기존" % (tag, r["상태"]))
+        for n in norm_ids(r.get("ID", "")):
+            if n in seen:
+                errs.append("[%s] ID %s 가 %d행과 겹친다 — 한 연구는 한 줄, 여러 판은 ID 에 ' / ' 로" % (tag, n, seen[n]))
+            else:
+                seen[n] = i
+    return errs
+
+
+def grade_counts(rows):
+    return [sum(r.get("등급") == g for r in rows) for g in GRADES]
+
+
+def sort_rows(rows):
+    """같음 의심 → 부분 → 인접, 같은 등급 안에서는 최신 날짜부터"""
+    rows = sorted(rows, key=lambda r: r.get("날짜", ""), reverse=True)
+    return sorted(rows, key=lambda r: -GRADES.get(r.get("등급"), 0))
+
+
+# ---------------------------------------------------------------- topic.md
+
+def read_md(path):
+    return open(path, encoding="utf-8").read().split("\n")
+
+
+def write_md(path, lines):
+    open(path, "w", encoding="utf-8", newline="").write("\n".join(lines))
+
+
+def section_range(lines, name):
+    """'## name…' 의 [시작, 끝) — 머리줄 다음부터 다음 '## ' 전까지"""
+    start = None
+    for i, ln in enumerate(lines):
+        if ln.startswith("## "):
+            if start is not None:
+                return start, i
+            if ln[3:].strip().startswith(name):
+                start = i + 1
+    return (start, len(lines)) if start is not None else (None, None)
+
+
+def kv_in(lines, a, b):
+    out = {}
+    for ln in lines[a:b]:
+        m = re.match(r"^-\s*([^:：]+?)\s*[:：]\s*(.*)$", ln)
         if m:
-            blk = {"date": m.group(1), "line": i, "필드": {}, "논문": []}
-            blocks.append(blk); cur = blk["필드"]; continue
-        m = RE_PAPER.match(ln)
+            out[m.group(1).strip()] = m.group(2).strip()
+    return out
+
+
+def table_rows(lines, a, b):
+    """표의 본문 줄 [(줄번호, [칸...])] — 머리줄 · 구분줄 제외"""
+    out, seen_head = [], False
+    for i in range(a, b):
+        ln = lines[i].strip()
+        if not ln.startswith("|"):
+            continue
+        cells = [c.strip() for c in ln.strip("|").split("|")]
+        if not seen_head:
+            seen_head = True; continue
+        if all(re.match(r"^:?-+:?$", c) for c in cells if c):
+            continue
+        out.append((i, cells))
+    return out
+
+
+def search_logs(lines):
+    """검색 기록 → [(date, {소스: 실패칸}, 줄번호)]"""
+    a, b = section_range(lines, "검색 기록")
+    if a is None:
+        return []
+    logs, cur = [], None
+    for i in range(a, b):
+        m = RE_LOGHEAD.match(lines[i])
         if m:
-            if blk is None:
-                errors.append("%s:%d  '### 논문:' 가 '## YYYY-MM-DD 확인' 보다 먼저 나왔다" % (path, i)); continue
-            p = {"제목": m.group(1), "line": i, "필드": {}}
-            blk["논문"].append(p); cur = p["필드"]; continue
-        m = RE_KV.match(ln)
-        if m and cur is not None:
-            cur[m.group(1).strip()] = (m.group(2).strip(), i)
-    return blocks, errors
-
-
-def all_blocks(cfg):
+            cur = (m.group(1), {}, i); logs.append(cur)
+    # 표 읽기 — 각 기록 머리 아래부터 다음 머리 전까지
     out = []
-    for p in all_md(cfg):
-        blocks, _ = parse(p)
-        for b in blocks:
-            b["path"] = p
-            out.append(b)
-    out.sort(key=lambda b: b["date"])
+    for n, (d, _, i) in enumerate(logs):
+        end = logs[n + 1][2] if n + 1 < len(logs) else b
+        src = {}
+        for j, cells in table_rows(lines, i + 1, end):
+            if len(cells) >= 5:
+                src[cells[0]] = (cells, j)
+        out.append((d, src, i))
     return out
 
 
-def seen_ids(cfg):
-    s = set()
-    for b in all_blocks(cfg):
-        s.update(ids_in(b["필드"].get("무관", ("", 0))[0]))
-        for p in b["논문"]:
-            s.update(ids_in(p["필드"].get("출처", ("", 0))[0]))
-    return s
+def source_since(lines, sources):
+    """소스마다 마지막으로 성공한 검색 날짜. 없으면 None = 기간 제한 없음"""
+    since = {s: None for s in sources}
+    for d, src, _ in search_logs(lines):
+        for s, (cells, _) in src.items():
+            fail = cells[4] if len(cells) > 4 else ""
+            if cells[1] not in EMPTY and fail in EMPTY:
+                if s not in since or since[s] is None or d > since[s]:
+                    since[s] = d
+    return since
 
 
-def val(fields, k):
-    return fields.get(k, ("", 0))[0]
+def core_papers(lines):
+    a, b = section_range(lines, "핵심 논문")
+    if a is None:
+        return []
+    return [(i, cells) for i, cells in table_rows(lines, a, b) if len(cells) >= 2]
 
 
-# ---------------------------------------------------------------- 검사
+def set_core_status(lines, ids_in_table, date):
+    """핵심 논문 표 3번째 칸 '마지막 확인' 을 O/X + 날짜로"""
+    missing = []
+    for i, cells in core_papers(lines):
+        ids = norm_ids(cells[1])
+        if not ids:
+            continue
+        ok = bool(ids & ids_in_table)
+        if not ok:
+            missing.append(cells[0])
+        cells = (cells + [""] * 3)[:3]
+        cells[2] = "%s %s" % ("O" if ok else "X", date)
+        lines[i] = "| " + " | ".join(cells) + " |"
+    return missing
 
-def validate(path):
-    blocks, errors = parse(path)
-    for b in blocks:
-        tag = b["date"]
-        f = b["필드"]
-        for k in BLOCK_FIELDS:
-            if not val(f, k):
-                errors.append("[%s] 필드 '%s' 가 비었다 (%s:%d)" % (tag, k, path, f.get(k, ("", b["line"]))[1]))
-        v = val(f, "판정")
-        if v and v not in VERDICTS:
-            errors.append("[%s] 판정 '%s' 는 %s 중 하나여야 한다 (%s:%d)" % (tag, v, " · ".join(VERDICTS), path, f["판정"][1]))
-        per = val(f, "기간")
-        if per and not RE_PERIOD.search(per):
-            errors.append("[%s] 기간 '%s' 는 'YYYY-MM-DD ~ YYYY-MM-DD' 여야 한다 (%s:%d)" % (tag, per, path, f["기간"][1]))
-        counts = {g: 0 for g in GRADES}
-        for n, p in enumerate(b["논문"], 1):
-            ptag = "%s/논문 %d" % (tag, n)
-            if not p["제목"]:
-                errors.append("[%s] 제목이 비었다 (%s:%d)" % (ptag, path, p["line"]))
-            for k in PAPER_FIELDS:
-                if not val(p["필드"], k):
-                    errors.append("[%s] 필드 '%s' 가 비었다 (%s:%d)" % (ptag, k, path, p["필드"].get(k, ("", p["line"]))[1]))
-            g = val(p["필드"], "등급")
-            if g and g not in GRADES:
-                errors.append("[%s] 등급 '%s' 는 %s 중 하나여야 한다 — 무관은 블록의 '무관' 필드에 ID 만 (%s:%d)"
-                              % (ptag, g, " · ".join(GRADES), path, p["필드"]["등급"][1]))
-            elif g:
-                counts[g] += 1
-            src = val(p["필드"], "출처")
-            if src and not ids_in(src):
-                errors.append("[%s] 출처에 PMID · DOI 가 없다 — 이미 본 논문을 거를 수 없다 (%s:%d)" % (ptag, path, p["필드"]["출처"][1]))
-        # 요약 숫자와 실제 개수가 맞는지
-        summ = val(f, "요약")
-        if summ:
-            for g in GRADES:
-                m = RE_COUNT[g].search(summ)
-                if m and int(m.group(1)) != counts[g]:
-                    errors.append("[%s] 요약의 '%s %s' 와 논문 블록 %d 개가 다르다 (%s:%d)"
-                                  % (tag, g, m.group(1), counts[g], path, f["요약"][1]))
-            m = RE_COUNT["무관"].search(summ)
-            n_unrel = len(ids_in(val(f, "무관")))
-            if m and int(m.group(1)) != n_unrel:
-                errors.append("[%s] 요약의 '무관 %s' 와 '무관' 필드 ID %d 개가 다르다 (%s:%d)"
-                              % (tag, m.group(1), n_unrel, path, f["요약"][1]))
-    return blocks, errors
+
+def set_latest(lines, name):
+    a, b = section_range(lines, "주제")
+    for i in range(a, b):
+        if re.match(r"^-\s*최신 표\s*[:：]", lines[i]):
+            lines[i] = "- 최신 표: " + name
+            return
+    lines.insert(a, "- 최신 표: " + name)
+
+
+def upsert_history(lines, date, name, counts):
+    a, b = section_range(lines, "이력")
+    rows = table_rows(lines, a, b)
+    cnt = " · ".join(str(c) for c in counts)
+    for i, cells in rows:
+        if cells[0] == date:
+            cells = (cells + [""] * 5)[:5]
+            cells[1], cells[2] = name, cnt
+            lines[i] = "| " + " | ".join(cells) + " |"
+            return
+    last = rows[-1][0] if rows else None
+    if last is None:
+        # 머리 · 구분 줄 다음
+        for i in range(a, b):
+            if lines[i].strip().startswith("|---") or re.match(r"^\|\s*:?-", lines[i].strip()):
+                last = i; break
+    lines.insert(last + 1, "| %s | %s | %s |  | 대기 |" % (date, name, cnt))
 
 
 # ---------------------------------------------------------------- 명령
 
-def cmd_last(cfg, today):
-    blocks = all_blocks(cfg)
-    q = cfg["literature_question"] or "설정 없음 — 매번 말하거나 literature_question 에 적는다"
-    if blocks:
-        b = blocks[-1]
-        since = b["date"]
-        print("마지막 확인: %s — %s" % (b["date"], os.path.relpath(b["path"], cfg["_root"])))
-        print("  질문: %s" % (val(b["필드"], "질문") or "-"))
-        print("  요약: %s" % (val(b["필드"], "요약") or "-"))
-        print("  판정: %s" % (val(b["필드"], "판정") or "-"))
-        miss = val(b["필드"], "확인 못 함")
-        if miss and miss != "없음":
-            print("  지난번 확인 못 함: %s → 이번에 다시 본다" % miss)
-            for blk in reversed(blocks):
-                if val(blk["필드"], "확인 못 함") in ("", "없음"):
-                    since = blk["date"]; break
-            else:
-                since = (today - dt.timedelta(days=cfg["literature_lookback_days"])).isoformat()
-    else:
-        since = (today - dt.timedelta(days=cfg["literature_lookback_days"])).isoformat()
-        print("마지막 확인: 없음 — 첫 확인. 최근 %d일을 본다" % cfg["literature_lookback_days"])
-    print("다음 확인 기간: %s ~ %s" % (since, today.isoformat()))
-    print("연구 질문 설정: %s" % q)
-    print("PubMed 검색식: %s" % (" | ".join(cfg["literature_queries"]) or "설정 없음"))
-    print("bioRxiv 분야: %s" % (", ".join(cfg["literature_biorxiv_categories"]) or "설정 없음"))
-    print("bioRxiv 거르는 단어: %s" % (", ".join(cfg["literature_keywords"]) or "설정 없음"))
-    print("이미 본 논문: %d건" % len(seen_ids(cfg)))
-    return since
+def cmd_topics(cfg):
+    ts = all_topics(cfg)
+    if not ts:
+        print("주제 없음: %s" % lit_dir(cfg)); return
+    for t in ts:
+        lines = read_md(topic_md(cfg, t))
+        a, b = section_range(lines, "주제")
+        q = kv_in(lines, a, b).get("질문", "") if a is not None else ""
+        d, p = latest_csv(cfg, t)
+        if p:
+            _, rows = read_csv(p)
+            c = grade_counts(rows)
+            print("%s — %s\n  최신 표 %s · 같음 의심 %d · 부분 %d · 인접 %d" % (t, q, os.path.basename(p), *c))
+        else:
+            print("%s — %s\n  표 없음" % (t, q))
 
 
-def cmd_seen(cfg, raw):
-    seen = seen_ids(cfg)
-    new, old, bad = [], [], []
-    for r in raw:
-        n = norm_id(r)
-        if n is None:
-            bad.append(r)
-        elif n in seen:
-            old.append(n)
-        elif n not in new:
-            new.append(n)
-    print("새것 %d: %s" % (len(new), " ".join(new) or "-"))
-    print("이미 봄 %d: %s" % (len(old), " ".join(old) or "-"))
-    if bad:
-        print("못 읽음 %d: %s — PMID:숫자 · DOI:10.xxxx/... 로 쓴다" % (len(bad), " ".join(bad)))
-
-
-def block_skeleton(cfg, date, since, question):
-    src = []
-    if cfg["literature_queries"]:
-        src.append("PubMed " + " | ".join("`%s`" % q for q in cfg["literature_queries"]))
-    if cfg["literature_biorxiv_categories"]:
-        src.append("bioRxiv " + ", ".join(cfg["literature_biorxiv_categories"]))
+def skeleton(topic, question, date):
     return "\n".join([
-        "## %s 확인" % date,
-        "",
-        "- 질문: %s" % question,
-        "- 기간: %s ~ %s" % (since, date),
-        "- 검색: %s" % (" · ".join(src)),
-        "- 확인 못 함: ",
-        "- 요약: 새 논문 0건 → 같음 의심 0 · 부분 0 · 인접 0 · 무관 0",
-        "- 차별점: ",
-        "- 판정: 대기",
-        "- 무관: ",
-        "",
-        "<!-- 논문마다 아래 형식. 같음 의심 → 부분 → 인접 순서",
-        "### 논문: 제목",
-        "- 출처: PMID:… / DOI:…",
-        "- 날짜: YYYY-MM-DD",
-        "- 등급: 같음 의심 · 부분 · 인접 중 하나",
-        "- 겹치는 점: ",
-        "- 다른 점: ",
-        "-->",
-        "",
+        "# %s" % topic, "",
+        "## 주제", "- 질문: %s" % question, "- 만든 날: %s" % date, "- 최신 표: 없음", "",
+        "## 3축 — 겹침을 판단하는 기준",
+        "- 질문: ", "- 대상: ", "- 방법: ", "",
+        "## 핵심 논문 — 검색이 제대로 됐는지 보는 기준",
+        "| 논문 | ID | 마지막 확인 |", "|---|---|---|", "",
+        "## 검색식", "", "",
+        "## 검색 기록", "",
+        "## 이력",
+        "| 날짜 | 표 | 같음 의심 · 부분 · 인접 | 차별점 | 판정 |", "|---|---|---|---|---|", "",
+        "## 놓친 것 — 검색식을 고친 이유", "",
     ])
 
 
-def cmd_init(cfg, date, question):
-    path = month_md_path(cfg, date)
-    if os.path.exists(path):
-        blocks, _ = parse(path)
-        if any(b["date"] == date.isoformat() for b in blocks):
-            print("이미 있음: %s 의 %s 확인 블록 — 새로 만들지 않고 그 블록을 고친다" % (path, date))
-            return path
-    # 기간 시작 = last 와 같은 규칙
-    import io, contextlib
-    with contextlib.redirect_stdout(io.StringIO()):
-        since = cmd_last(cfg, date)
-    q = question or cfg["literature_question"]
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    new_file = not os.path.exists(path)
-    tail = "" if new_file else open(path, encoding="utf-8").read()[-2:]
-    with open(path, "a", encoding="utf-8") as fh:
-        if new_file:
-            fh.write("# 문헌 확인 %s\n\n" % date.strftime("%Y-%m"))
-        elif tail != "\n\n":
-            fh.write("\n" if tail.endswith("\n") else "\n\n")
-        fh.write(block_skeleton(cfg, date.isoformat(), since, q) + "\n")
-    print("만듦: %s — %s 확인 블록. 기간 %s ~ %s" % (path, date, since, date))
-    return path
+def cmd_new(cfg, topic, question, date):
+    d = topic_dir(cfg, topic)
+    p = os.path.join(d, "topic.md")
+    if os.path.exists(p):
+        print("이미 있음: %s — 새로 만들지 않고 이어서 쓴다" % p); return
+    if not question:
+        raise FormatError("--question 이 필요하다 — 주제 질문 한 줄")
+    os.makedirs(d, exist_ok=True)
+    open(p, "w", encoding="utf-8", newline="").write(skeleton(topic, question, date.isoformat()))
+    print("만듦: %s — 3축 · 핵심 논문 · 검색식을 채운다" % p)
 
 
-def cmd_check(cfg, target):
-    paths = [target] if target else all_md(cfg)
-    if target and not os.path.exists(target):
-        raise FormatError("없음: %s" % target)
-    if not paths:
-        print("기록 없음: %s — 먼저 litsearch.py init" % lit_dir(cfg))
-        return
-    errors, nb, npap = [], 0, 0
-    for p in paths:
-        blocks, errs = validate(p)
-        errors += errs; nb += len(blocks); npap += sum(len(b["논문"]) for b in blocks)
-    if errors:
-        print("\n".join(errors))
-        raise SystemExit(1)
-    print("통과 — 파일 %d · 확인 %d번 · 논문 블록 %d개" % (len(paths), nb, npap))
+def cmd_last(cfg, topic, today):
+    p = need_topic(cfg, topic)
+    lines = read_md(p)
+    a, b = section_range(lines, "주제")
+    print("주제: %s — %s" % (topic, kv_in(lines, a, b).get("질문", "-")))
+    d, cp = latest_csv(cfg, topic)
+    if cp:
+        _, rows = read_csv(cp)
+        print("최신 표: %s — %d줄 · 같음 의심 %d · 부분 %d · 인접 %d" % (os.path.basename(cp), len(rows), *grade_counts(rows)))
+    else:
+        print("최신 표: 없음 — 첫 검색. 기간 제한 없이 본다")
+    print("소스별 검색 기간")
+    for s, since in source_since(lines, cfg["literature_sources"]).items():
+        print("  %-20s %s ~ %s" % (s, since or "제한 없음", today))
+    a, b = section_range(lines, "검색식")
+    qs = [ln for ln in lines[a:b] if ln.strip()] if a is not None else []
+    print("검색식:" + ("" if qs else " 없음 — topic.md 검색식을 먼저 채운다"))
+    for ln in qs:
+        print("  " + ln)
+    cores = core_papers(lines)
+    print("핵심 논문: %d편" % len(cores) + ("" if cores else " — 없음. 아는 논문을 넣으면 검색이 제대로 됐는지 잴 수 있다"))
+    for _, cells in cores:
+        print("  %s · %s · %s" % (cells[0], cells[1], cells[2] if len(cells) > 2 and cells[2] else "확인 전"))
+
+
+def cmd_init(cfg, topic, date):
+    p = need_topic(cfg, topic)
+    lines = read_md(p)
+    ds = date.isoformat()
+    if any(d == ds for d, _, _ in search_logs(lines)):
+        print("이미 있음: %s 검색 기록 — 그 표를 고친다" % ds); return
+    since = source_since(lines, cfg["literature_sources"])
+    first = all(v is None for v in since.values())
+    head = "### %s — %s" % (ds, "첫 검색, 기간 제한 없음" if first else "소스마다 지난 성공 검색 이후")
+    block = [head, "| 소스 | 결과 | 새것 | 표에 넣음 | 실패 |", "|---|---|---|---|---|"]
+    block += ["| %s |  |  |  |  |" % s for s in cfg["literature_sources"]]
+    block.append("")
+    a, b = section_range(lines, "검색 기록")
+    if a is None:
+        raise FormatError("%s 에 '## 검색 기록' 이 없다" % p)
+    # 새 기록이 위로 — 섹션 첫 줄 빈칸 다음
+    ins = a + 1 if a < len(lines) and lines[a].strip() == "" else a
+    lines[ins:ins] = block
+    write_md(p, lines)
+    print("만듦: %s 검색 기록 표 — 소스마다 결과 · 새것 · 표에 넣음, 실패면 이유" % ds)
+
+
+def cmd_seen(cfg, topic, raw):
+    need_topic(cfg, topic)
+    _, cp = latest_csv(cfg, topic)
+    have = set()
+    if cp:
+        for r in read_csv(cp)[1]:
+            have |= norm_ids(r.get("ID", ""))
+    new, old = [], []
+    for r in raw:
+        n = norm_one(r)
+        if not n:
+            continue
+        (old if n in have else new).append(n)
+    print("새것 %d: %s" % (len(new), " ".join(dict.fromkeys(new)) or "-"))
+    print("이미 표에 있음 %d: %s" % (len(old), " ".join(old) or "-"))
+
+
+def cmd_save(cfg, topic, new_csv, date):
+    p = need_topic(cfg, topic)
+    ds = date.isoformat()
+    files = csv_files(cfg, topic)
+    base = []
+    if files:
+        base = read_csv(files[-1][1])[1]
+    added = []
+    if new_csv:
+        if not os.path.exists(new_csv):
+            raise FormatError("없음: %s" % new_csv)
+        cols, added = read_csv(new_csv)
+        miss = [c for c in REQUIRED if c not in cols]
+        if miss:
+            raise FormatError("%s 에 열이 없다: %s — 열 이름은 %s" % (new_csv, " · ".join(miss), " · ".join(COLUMNS)))
+        errs = row_errors(added, os.path.basename(new_csv), need_state=False)
+        if errs:
+            print("\n".join(errs)); raise SystemExit(1)
+    have = {}
+    for r in base:
+        for n in norm_ids(r.get("ID", "")):
+            have[n] = r
+    n_new, n_dup, n_pub = 0, 0, 0
+    for r in added:
+        ids = norm_ids(r.get("ID", ""))
+        hit = next((have[i] for i in ids if i in have), None)
+        if hit:
+            # 같은 연구의 다른 판 → 한 줄로. ID 를 합치고, preprint 가 출판되면 출판본 정보로
+            extra = ids - norm_ids(hit["ID"])
+            if extra:
+                hit["ID"] = r["ID"] if norm_ids(hit["ID"]) <= ids else hit["ID"] + " / " + " / ".join(sorted(extra))
+            if hit.get("종류") == "preprint" and r.get("종류") == "논문":
+                for c in ("종류", "게재처", "날짜", "링크"):
+                    if r.get(c):
+                        hit[c] = r[c]
+                n_pub += 1
+            n_dup += 1; continue
+        r = dict(r); r["처음 본 날"] = ds
+        base.append(r); n_new += 1
+        for i in ids:
+            have[i] = r
+    for r in base:
+        r["상태"] = "새것" if r.get("처음 본 날") == ds else "기존"
+    rows = sort_rows(base)
+    earlier = [f for f in files if f[0] < ds]
+    name = "%s_%s%s.csv" % (topic, ds, "_updated" if earlier else "")
+    out = os.path.join(topic_dir(cfg, topic), name)
+    write_csv(out, rows)
+    # topic.md 갱신
+    lines = read_md(p)
+    set_latest(lines, name)
+    ids_all = set()
+    for r in rows:
+        ids_all |= norm_ids(r.get("ID", ""))
+    missing = set_core_status(lines, ids_all, ds)
+    upsert_history(lines, ds, name, grade_counts(rows))
+    write_md(p, lines)
+    print("저장: %s — %d줄 · 새것 %d · 이미 있던 것 %d" % (out, len(rows), n_new, n_dup)
+          + (" · preprint → 출판 %d" % n_pub if n_pub else ""))
+    print("  같음 의심 %d · 부분 %d · 인접 %d" % tuple(grade_counts(rows)))
+    if missing:
+        print("경고: 핵심 논문 %d편이 표에 없다 — %s → 검색식 · 소스를 다시 본다" % (len(missing), " · ".join(missing)))
+    print("다음: topic.md 이력의 %s 차별점을 채우고 check" % ds)
+
+
+def check_topic(cfg, topic):
+    p = need_topic(cfg, topic)
+    lines = read_md(p)
+    errs, warns = [], []
+    for s in SECTIONS:
+        if section_range(lines, s)[0] is None:
+            errs.append("[%s] topic.md 에 '## %s' 가 없다" % (topic, s))
+    if errs:
+        return errs, warns, 0
+    a, b = section_range(lines, "주제")
+    if kv_in(lines, a, b).get("질문", "") in EMPTY:
+        errs.append("[%s] 주제 '질문' 이 비었다 (%s)" % (topic, p))
+    a, b = section_range(lines, "3축")
+    kv = kv_in(lines, a, b)
+    for k in ("질문", "대상", "방법"):
+        if kv.get(k, "") in EMPTY:
+            errs.append("[%s] 3축 '%s' 가 비었다 (%s)" % (topic, k, p))
+    # 검색 기록 — 소스 줄마다 결과 숫자 or 실패 이유
+    for d, src, i in search_logs(lines):
+        for s, (cells, j) in src.items():
+            res, fail = cells[1], cells[4] if len(cells) > 4 else ""
+            if res in EMPTY and fail in EMPTY:
+                errs.append("[%s/검색 기록 %s] '%s' — 결과 숫자 또는 실패 이유를 적는다 (%s:%d)" % (topic, d, s, p, j + 1))
+            elif res not in EMPTY and not res.isdigit():
+                errs.append("[%s/검색 기록 %s] '%s' 결과 '%s' 는 숫자 (%s:%d)" % (topic, d, s, res, p, j + 1))
+    d, cp = latest_csv(cfg, topic)
+    nrows = 0
+    if cp:
+        cols, rows = read_csv(cp)
+        nrows = len(rows)
+        miss = [c for c in COLUMNS if c not in cols]
+        if miss:
+            errs.append("[%s] %s 에 열이 없다: %s" % (topic, os.path.basename(cp), " · ".join(miss)))
+        errs += row_errors(rows, os.path.basename(cp))
+        # 이력 — 최신 표 줄의 숫자 · 차별점 · 판정
+        a, b = section_range(lines, "이력")
+        hist = {cells[0]: (cells, i) for i, cells in table_rows(lines, a, b)}
+        if d not in hist:
+            errs.append("[%s] 이력에 %s 줄이 없다 — litsearch.py save 로 만든다" % (topic, d))
+        else:
+            cells, i = hist[d]
+            cells = (cells + [""] * 5)[:5]
+            want = " · ".join(str(c) for c in grade_counts(rows))
+            if cells[2].replace(" ", "") != want.replace(" ", ""):
+                errs.append("[%s/이력 %s] 개수 '%s' 와 표의 '%s' 가 다르다 (%s:%d)" % (topic, d, cells[2], want, p, i + 1))
+            if cells[3] in EMPTY:
+                errs.append("[%s/이력 %s] '차별점' 이 비었다 — 새것이 없으면 '변화 없음' (%s:%d)" % (topic, d, p, i + 1))
+            if cells[4] not in VERDICTS:
+                errs.append("[%s/이력 %s] 판정 '%s' 는 %s 중 하나 (%s:%d)" % (topic, d, cells[4], " · ".join(VERDICTS), p, i + 1))
+        ids_all = set()
+        for r in rows:
+            ids_all |= norm_ids(r.get("ID", ""))
+        for _, cells in core_papers(lines):
+            if norm_ids(cells[1]) and not (norm_ids(cells[1]) & ids_all):
+                warns.append("[%s] 핵심 논문 '%s' 가 최신 표에 없다 → 검색식 · 소스를 다시 본다" % (topic, cells[0]))
+    return errs, warns, nrows
+
+
+def cmd_check(cfg, topic):
+    topics = [topic] if topic else all_topics(cfg)
+    if not topics:
+        print("주제 없음: %s" % lit_dir(cfg)); return
+    errs, warns, n = [], [], 0
+    for t in topics:
+        e, w, k = check_topic(cfg, t)
+        errs += e; warns += w; n += k
+    if warns:
+        print("\n".join("경고: " + w for w in warns))
+    if errs:
+        print("\n".join(errs)); raise SystemExit(1)
+    print("통과 — 주제 %d개 · 표 %d줄" % (len(topics), n))
 
 
 def parse_date(s):
@@ -364,24 +614,28 @@ def main(argv):
         print(__doc__); return
     cmd, rest = argv[0], argv[1:]
     cfg = load_config()
-    if cmd == "last":
-        cmd_last(cfg, parse_date(rest[0] if rest else None))
-    elif cmd == "seen":
-        if not rest:
-            raise FormatError("ID 를 하나 이상 준다 — litsearch.py seen PMID:123 DOI:10.1101/...")
-        cmd_seen(cfg, rest)
+    ap = argparse.ArgumentParser(prog="litsearch.py " + cmd)
+    if cmd == "topics":
+        cmd_topics(cfg)
+    elif cmd == "new":
+        ap.add_argument("topic"); ap.add_argument("--question", default=""); ap.add_argument("--date")
+        a = ap.parse_args(rest); cmd_new(cfg, a.topic, a.question, parse_date(a.date))
+    elif cmd == "last":
+        ap.add_argument("topic"); ap.add_argument("date", nargs="?")
+        a = ap.parse_args(rest); cmd_last(cfg, a.topic, parse_date(a.date))
     elif cmd == "init":
-        ap = argparse.ArgumentParser(prog="litsearch.py init")
-        ap.add_argument("--question", default="")
-        ap.add_argument("--date", default=None)
-        a = ap.parse_args(rest)
-        cmd_init(cfg, parse_date(a.date), a.question)
+        ap.add_argument("topic"); ap.add_argument("--date")
+        a = ap.parse_args(rest); cmd_init(cfg, a.topic, parse_date(a.date))
+    elif cmd == "seen":
+        ap.add_argument("topic"); ap.add_argument("ids", nargs="+")
+        a = ap.parse_args(rest); cmd_seen(cfg, a.topic, a.ids)
+    elif cmd == "save":
+        ap.add_argument("topic"); ap.add_argument("new_csv", nargs="?"); ap.add_argument("--date")
+        a = ap.parse_args(rest); cmd_save(cfg, a.topic, a.new_csv, parse_date(a.date))
     elif cmd == "check":
         cmd_check(cfg, rest[0] if rest else None)
-    elif cmd == "path":
-        print(month_md_path(cfg, parse_date(rest[0] if rest else None)))
     else:
-        raise FormatError("모르는 명령: '%s' — last · seen · init · check · path" % cmd)
+        raise FormatError("모르는 명령: '%s' — topics · new · last · init · seen · save · check" % cmd)
 
 
 if __name__ == "__main__":
