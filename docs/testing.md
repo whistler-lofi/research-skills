@@ -156,5 +156,4 @@ python <repo>/skills/literature-search/scripts/litsearch.py check
 아직 검증하지 않은 것
 
 - 실제 소스 검색 → 검색은 AI 도구 몫. 스크립트 테스트 범위 밖
-- 매주 예약 작업에서 사람 없이 끝까지 도는지
 - 표가 수백 줄일 때 엑셀에서 읽기 편한지
