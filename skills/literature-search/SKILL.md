@@ -52,9 +52,8 @@ description: 사용자가 준 주제와 비슷한 연구를 출판 논문 · pre
 
 ## 순서
 
-**"문헌 검색"**, **"선행 연구"**, **"이미 나왔나"**, **`/literature-search`** 중 하나로 부르면 1단계부터 시작한다.
+사용자가 "문헌 검색", "선행 연구", "이미 나왔나", `/literature-search` 중 하나로 부르면 1단계부터 시작한다.
 명령은 모두 `python <literature-search>/scripts/litsearch.py …` 로 실행한다.
-표에서 **굵은 글씨**는 사용자가 직접 말하거나 정하는 부분이다. 나머지는 AI 가 한다.
 
 | # | 단계 | Goal | Approach |
 |---|---|---|---|
