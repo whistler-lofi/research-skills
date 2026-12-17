@@ -1,4 +1,4 @@
-# 소스 — literature-search 4단계
+# 소스 — literature-search 5단계
 
 설정 `literature_sources` 의 소스를 전부 돈다. 건너뛴 소스 → 검색 기록 실패 칸에 이유
 
