@@ -75,7 +75,7 @@ python .claude/skills/literature-search/scripts/litsearch.py check      # 주제
 research-skills/
 ├── skills/      AI 가 실행하는 skill
 ├── guides/      사람이 읽는 자료
-├── docs/        설치 · git 운영 · 테스트 · 설계 원칙
+├── docs/        설치 · git 운영 · 테스트 · 설계 원칙 · SKILL.md 작성법
 ├── .claude-plugin/   Claude Code 플러그인 설정
 ├── templates/   공통 설정 템플릿 research-skills.example.yml
 ├── install.sh   직접 연결용 설치 스크립트
@@ -90,6 +90,7 @@ research-skills/
 - AI 없이도 동작 → 스크립트 단독 실행 가능
 - 공개 저장소: 지침 · 템플릿 · 가상 예시만 → 실제 데이터 & 미출판 결과 X
 - 새 skill 작성 전: [docs/design-principles.md](docs/design-principles.md) 7가지 질문 확인
+- 새 skill 작성: [docs/skill-writing.md](docs/skill-writing.md) & [templates/SKILL.example.md](templates/SKILL.example.md) 복사
 
 ## 라이선스
 

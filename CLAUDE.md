@@ -41,6 +41,7 @@
 | `templates/` | 복사해서 출발점으로 쓰는 양식 | 맨 위 = 여러 skill 공통, `skills/<이름>/templates/` = 그 skill 전용 |
 | `examples/` | 동작을 보여 주는 예시 · 테스트 입력 | `skills/<이름>/examples/sample-project/` |
 | `scripts/` | 실행하는 스크립트 | `skills/<이름>/scripts/rwrap.py` |
+| `references/` | skill 이 필요할 때만 여는 자세한 내용 | `skills/<이름>/references/format.md` |
 | `assets/` | 다른 파일이 가져다 쓰는 그림 · 데이터 재료 | 아직 없음. 기록용 그림 사본은 `daily/.../assets/` |
 | `tests/` | 자동 테스트 코드 | 아직 없음 |
 | `src/` | 패키지 소스 코드 | 쓰지 않음 |
@@ -55,9 +56,17 @@
 | `.claude-plugin/` | Claude Code 플러그인 설정 |
 | `.research-skills.yml` | 연구 프로젝트 쪽 공통 설정. 저장소에는 양식만 |
 
+## SKILL.md 를 쓸 때 — 자세히 → `docs/skill-writing.md`
+
+- 한 화면 · 100줄 안: 목적 한 줄 → 순서 표 → 반드시 지킬 것 → 더 보기
+- 순서 표 = 단계 · Goal · Approach · Common error. Common error 는 실제로 틀렸던 것만
+- 형식 명세 · 자료원 · 설정 · 막힐 때 → `references/`. 스크립트가 검사하는 규칙은 SKILL.md 에 다시 쓰지 않는다
+- 같은 규칙은 한 곳에만 · 예시 안에 `#` 제목 X
+- 새 skill → `templates/SKILL.example.md` 를 복사해서 시작
+
 ## skill 을 고칠 때
 
-- 규칙은 두 곳에 있다 → SKILL.md = AI 가 읽는 설명, `scripts/*.py` = 실제 검사 · 실행
+- 규칙은 두 곳에 있다 → SKILL.md · `references/` = AI 가 읽는 설명, `scripts/*.py` = 실제 검사 · 실행
   → 규칙을 바꾸면 **둘 다** 고친다
 - 필드 · 형식을 바꾸면 함께 고칠 것: `templates/` · `examples/` · `docs/testing.md` · `docs/design-principles.md`
 - README 에 적힌 것이 바뀌면 → **같은 branch · 같은 작업에서** README 도 고친다

@@ -11,6 +11,8 @@
 이 문서는 읽고 감탄하는 글이 아니라 **새 skill 의 SKILL.md 를 쓰기 전에 통과시키는 체크리스트**다.
 일곱 칸이 다 차지 않으면 아직 쓸 때가 아니다.
 
+일곱 칸을 SKILL.md 어디에 어떻게 쓰는지 → [skill-writing.md](skill-writing.md)
+
 ---
 
 ## 1. Purpose — 왜 하는가
