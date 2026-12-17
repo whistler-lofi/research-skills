@@ -58,9 +58,11 @@
 
 ## SKILL.md 를 쓸 때 — 자세히 → `docs/skill-writing.md`
 
-- 한 화면 · 100줄 안: 목적 한 줄 → 순서 표 → 반드시 지킬 것 → 더 보기
-- 순서 표 = 단계 · Goal · Approach · Common error. Common error 는 실제로 틀렸던 것만
-- 형식 명세 · 자료원 · 설정 · 막힐 때 → `references/`. 스크립트가 검사하는 규칙은 SKILL.md 에 다시 쓰지 않는다
+- 한 화면 · 100줄 안: 흐름 한 줄 → Input / Output → Output format → 순서 표 → 반드시 지킬 것 → 예외 상황 → 더 보기
+- Output format = 결과물의 열 · 값 · 분류 기준 → 결과를 읽고 쓰는 데 매번 필요하니 빼지 않는다
+- 순서 표 = 단계 · Goal · Approach
+- 예외 상황 = 실행 중 자주 만나는 상황. 스크립트가 내는 오류 · 경고 메시지는 `references/exceptions.md` 에 그대로
+- 형식 세부 · 자료원 · 설정 → `references/`. 스크립트가 검사하는 세부 규칙은 SKILL.md 에 다시 쓰지 않는다
 - 같은 규칙은 한 곳에만 · 예시 안에 `#` 제목 X
 - 새 skill → `templates/SKILL.example.md` 를 복사해서 시작
 
