@@ -31,7 +31,8 @@ if os.path.exists(os.path.join(WRAP, "rwrap.py")):
 WEEKDAY = "월화수목금토일"
 LOOKBACK_WEEKS = 8                     # 지난 기록을 찾을 때 거슬러 올라가는 주 수
 CONFIG_NAME = ".research-skills.yml"
-DEFAULTS = {"log_dir": "daily", "backlog_file": "daily/backlog.md", "ticktick_project": ""}
+DEFAULTS = {"log_dir": "daily", "backlog_file": "daily/backlog.md", "ticktick_project": "",
+            "project_file": "PROJECT.md"}
 RE_DAY = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s*$")
 RE_PLAN = re.compile(r"^###\s*계획\s*[:：]?\s*$")
 RE_WRAP = re.compile(r"^###\s*마무리\s*[:：]?\s*$")
@@ -157,6 +158,14 @@ RE_TODO = re.compile(r"^[-*] \[( |x|X)\] (.*)$")
 RE_IDEA = re.compile(r"^[-*] (?!\[)(.*)$")
 
 
+def project_file(cfg):
+    """프로젝트 설명 파일 경로 — 없으면 None"""
+    if not cfg.get("project_file"):
+        return None
+    p = os.path.join(cfg["_root"], cfg["project_file"])
+    return p if os.path.exists(p) else None
+
+
 def backlog_path(cfg):
     p = cfg["backlog_file"]
     return p if os.path.isabs(p) else os.path.join(cfg["_root"], p)
@@ -271,8 +280,10 @@ def last(cfg, today):
         if past:
             found = past[-1]
             break
+    pf = project_file(cfg)
     if found is None:
         print("지난 기록: 최근 %d주 안에 없음" % LOOKBACK_WEEKS)
+        print("프로젝트 설명: %s" % (pf + " → 읽고 추천의 근거로 쓴다" if pf else "없음 — %s" % cfg["project_file"]))
     else:
         print("지난 기록: %s" % day_label(found["date"]))
         for j, q in enumerate(found["질문"], 1):

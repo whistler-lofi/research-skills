@@ -30,6 +30,7 @@ DEFAULTS = {
     "slide_w_in": "13.333",
     "slide_h_in": "7.5",
     "backlog_file": "daily/backlog.md",   # backlog.md 목록 — daily-research-start · wrapup 이 같이 쓴다
+    "project_file": "PROJECT.md",         # 프로젝트 설명 파일 — daily-research-start 가 기록이 없을 때 읽는다
     "ticktick_project": "",              # 미해결 항목을 알림용으로 넣을 TickTick 프로젝트 이름. 빈값 = 안 씀
 }
 DEFAULT_CATEGORIES = ["analysis", "literature", "planning", "other"]   # 세부종류 목록 없음 = 자유 입력
