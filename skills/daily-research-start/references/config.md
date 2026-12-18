@@ -6,7 +6,7 @@
 
 | 키 | 기본값 | 뜻 |
 |---|---|---|
-| `backlog_file` | `daily/backlog.md` | 미해결 목록 파일. 프로젝트 루트 기준 |
+| `backlog_file` | `daily/backlog.md` | 할 일과 아이디어를 모아두는 파일. 프로젝트 루트 기준 |
 | `ticktick_project` | 빈값 | 미해결 항목을 알림용으로 넣을 TickTick 프로젝트 이름. 빈값이면 쓰지 않는다 |
 
 주간 md 경로와 주 계산은 daily-research-wrapup 의 `log_dir` 을 따른다.
@@ -15,9 +15,9 @@
 
 | 명령 | 하는 일 |
 |---|---|
-| `last [날짜]` | 지난 기록의 질문, 요약, 다음 할 일과 미해결 목록 앞부분 |
+| `last [날짜]` | 지난 기록의 질문, 요약, 다음 할 일과 backlog.md 목록 앞부분 |
 | `plan --question "…" --done "…" --first "…" [--skip "…"] [--from "…"] [--date …]` | 그날 계획 블록을 쓴다. 이미 있으면 바꾼다 |
-| `backlog` | 미해결 목록 보기 |
+| `backlog` | backlog.md 목록 보기 |
 | `backlog add "…"` | 할 일 섹션에 추가 |
 | `backlog idea "…"` | 생각/아이디어 섹션에 추가 |
 | `backlog done N` | N번 할 일에 완료 표시 |

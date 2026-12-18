@@ -29,7 +29,7 @@ DEFAULTS = {
     "accent": "2E7DB8",
     "slide_w_in": "13.333",
     "slide_h_in": "7.5",
-    "backlog_file": "daily/backlog.md",   # 미해결 목록 — daily-research-start · wrapup 이 같이 쓴다
+    "backlog_file": "daily/backlog.md",   # backlog.md 목록 — daily-research-start · wrapup 이 같이 쓴다
     "ticktick_project": "",              # 미해결 항목을 알림용으로 넣을 TickTick 프로젝트 이름. 빈값 = 안 씀
 }
 DEFAULT_CATEGORIES = ["analysis", "literature", "planning", "other"]   # 세부종류 목록 없음 = 자유 입력

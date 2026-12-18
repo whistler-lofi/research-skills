@@ -1,11 +1,11 @@
 ---
 name: memo
-description: 머릿속에 걸린 할 일과 아이디어를 바로 미해결 목록에 나눠 적어 머리에서 비운다. 묻지 않고 적고 끝낸다. 사용자가 "메모", "memo", "이것도 해야 해", "나중에 할 거", "잊기 전에" 라고 할 때 쓴다.
+description: 머릿속에 걸린 할 일과 아이디어를 바로 backlog.md 목록에 나눠 적어 머리에서 비운다. 묻지 않고 적고 끝낸다. 사용자가 "메모", "memo", "이것도 해야 해", "나중에 할 거", "잊기 전에" 라고 할 때 쓴다.
 ---
 
 # memo
 
-사용자가 말한 할 일과 아이디어를 미해결 목록의 알맞은 섹션에 한 줄씩 적는다.
+사용자가 말한 할 일과 아이디어를 backlog.md 목록의 알맞은 섹션에 한 줄씩 적는다.
 고를지 말지는 여기서 정하지 않는다. 아침에 daily-research-start 가 이 목록에서 오늘 할 일을 고른다.
 
 ## Input / Output
@@ -13,14 +13,14 @@ description: 머릿속에 걸린 할 일과 아이디어를 바로 미해결 목
 | 구분 | 내용 |
 |---|---|
 | Input | 사용자가 말한 할 일이나 아이디어. 한 번에 여러 개도 된다 |
-| Output | 미해결 목록에 추가된 줄, 사용자에게 한 줄 보고 |
+| Output | backlog.md 목록에 추가된 줄, 사용자에게 한 줄 보고 |
 | Output path | `<프로젝트 루트>/daily/backlog.md` |
 
 ## 용어
 
 | 말 | 뜻 |
 |---|---|
-| 미해결 목록 | `daily/backlog.md`. memo 가 쓰고 daily-research-start 가 읽어 추천한다 |
+| backlog.md 목록 | 프로젝트 루트의 `daily/backlog.md`. 끝내지 못한 할 일과 아이디어를 모아둔 곳. memo 가 쓰고 daily-research-start 가 읽어 추천한다 |
 | 할 일 | 하기로 한 것. 섹션 `# 할 일` 에 `- [ ] 내용 #적은 날` 로 쌓인다 |
 | 생각/아이디어 | 해 볼 만하지만 아직 할지 모르는 것. 섹션 `# 생각/아이디어` 에 `- 내용 #적은 날` 로 쌓인다 |
 | 날짜 태그 | 줄 끝의 `#YYYY-MM-DD`. 스크립트가 붙인다 |
@@ -93,7 +93,7 @@ description: 머릿속에 걸린 할 일과 아이디어를 바로 미해결 목
 
 | 키 | 기본값 | 뜻 |
 |---|---|---|
-| `backlog_file` | `daily/backlog.md` | 미해결 목록 파일 |
+| `backlog_file` | `daily/backlog.md` | 할 일과 아이디어를 모아두는 파일 |
 | `ticktick_project` | 빈값 | 알림용 TickTick 프로젝트 이름. 빈값이면 쓰지 않는다 |
 
 의존성은 daily-research-start 의 `rstart.py` 다. 같은 저장소에 함께 설치돼 있어야 한다.

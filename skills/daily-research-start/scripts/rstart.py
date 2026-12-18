@@ -2,12 +2,12 @@
 # -*- coding: utf-8 -*-
 """daily-research-start — 하루 연구 시작 돕기.
 
-지난 기록을 읽어 '어디까지 했나' 를 보여 주고, 오늘 계획을 주간 md 에 쓰고, 미해결 목록을 관리한다.
+지난 기록을 읽어 '어디까지 했나' 를 보여 주고, 오늘 계획을 주간 md 에 쓰고, backlog.md 목록을 관리한다.
 daily-research-wrapup 이 같이 설치돼 있으면 그 rwrap.py 로 설정 · 주 계산 · 형식 검사를 한다.
 없어도 혼자 돈다 — 기록이 없으면 'last' 는 "지난 기록 없음" 만 찍는다.
 
 사용법
-  python rstart.py last [DATE]                 DATE 이전 마지막 기록 + 오늘 계획 + 미해결 목록 앞부분
+  python rstart.py last [DATE]                 DATE 이전 마지막 기록 + 오늘 계획 + backlog.md 목록 앞부분
   python rstart.py plan --question Q --done D --first F [--skip S] [--from P] [--date DATE]
                                                오늘 '### 계획' 블록을 주간 md 에 쓴다. 있으면 바꾼다
   python rstart.py backlog                     열린 할 일 — 번호와 함께 + 생각/아이디어
@@ -134,7 +134,7 @@ def read_week(cfg, date):
     return days
 
 
-# ---------------------------------------------------------------- 미해결 목록
+# ---------------------------------------------------------------- backlog.md 목록
 #
 #   # 생각/아이디어
 #   - SCENIC+ 로 GRN 돌리기 #2026-12-07
@@ -245,7 +245,7 @@ def backlog_done(cfg, n, today):
 def print_backlog(cfg, limit=None):
     opened, ideas = backlog_open(cfg), backlog_ideas(cfg)
     if not opened and not ideas:
-        print("미해결 목록: 없음")
+        print("backlog.md 목록: 없음")
         return
     shown = opened if limit is None else opened[:limit]
     print("할 일: %d개" % len(opened))
