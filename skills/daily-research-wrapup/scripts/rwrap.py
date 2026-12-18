@@ -210,6 +210,9 @@ PLAN_FIELDS = ["오늘 질문", "완료 조건", "첫 행동"]          # 계획
 PLAN_OPTIONAL = ["오늘 안 할 것", "이어받은 것"]
 PLAN_KEYS = set(PLAN_FIELDS + PLAN_OPTIONAL)
 RE_PLAN = re.compile(r"^###\s*계획\s*[:：]?\s*$")
+WRAP_FIELDS = ["계획 대비"]                                 # 마무리 블록 필수 — wrapup 이 저녁에 쓴다
+WRAP_KEYS = set(WRAP_FIELDS)
+RE_WRAP = re.compile(r"^###\s*마무리\s*[:：]?\s*$")
 RE_Q = re.compile(r"^###\s*질문\s*\d*\s*[:：]\s*(.+?)\s*$")
 RE_TRY = re.compile(r"^####\s*시도\s*\d*\s*[:：]\s*(.+?)\s*$")
 RE_KV = re.compile(r"^-\s*([^:：]+?)\s*[:：]\s*(.*)$")
@@ -231,15 +234,22 @@ def parse(path, cats=None, subcats=None):
     for no, ln in enumerate(open(path, encoding="utf-8"), 1):
         m = RE_DAY.match(ln)
         if m:
-            day = {"date": m.group(1), "질문": [], "계획": None, "_line": no}
+            day = {"date": m.group(1), "질문": [], "계획": None, "마무리": None, "_line": no}
             days.append(day); q, cur, last = None, None, None
             continue
         m = RE_PLAN.match(ln)
         if m:
             if day is None:
                 sys.exit("%s:%d  '### 계획' 이 '## YYYY-MM-DD' 보다 먼저 나왔다" % (path, no))
-            plan = {"_line": no, "_plan": True}
+            plan = {"_line": no, "_keys": PLAN_KEYS}
             day["계획"] = plan; q, cur, last = None, plan, None
+            continue
+        m = RE_WRAP.match(ln)
+        if m:
+            if day is None:
+                sys.exit("%s:%d  '### 마무리' 가 '## YYYY-MM-DD' 보다 먼저 나왔다" % (path, no))
+            wrap = {"_line": no, "_keys": WRAP_KEYS}
+            day["마무리"] = wrap; q, cur, last = None, wrap, None
             continue
         m = RE_Q.match(ln)
         if m:
@@ -256,12 +266,12 @@ def parse(path, cats=None, subcats=None):
             q["시도"].append(t); cur, last = t, None
             continue
         m = RE_KV.match(ln)
-        if m and cur is not None and cur.get("_plan"):
+        if m and cur is not None and cur.get("_keys"):
             k = m.group(1).strip()
-            if k in PLAN_KEYS:
+            if k in cur["_keys"]:
                 cur[k] = m.group(2).strip(); last = k
                 continue
-        if m and cur is not None and not cur.get("_plan"):
+        if m and cur is not None and not cur.get("_keys"):
             k = norm_key(m.group(1))
             if k in ALL_KEYS:
                 cur[k] = m.group(2).strip(); last = k
@@ -276,6 +286,11 @@ def parse(path, cats=None, subcats=None):
             for f in PLAN_FIELDS:
                 if not pl.get(f):
                     errs.append("[%s/계획] 필드 '%s' 가 비었다 (%s:%d)" % (d["date"], f, path, pl["_line"]))
+        wr = d["마무리"]
+        if wr is not None:
+            for f in WRAP_FIELDS:
+                if not wr.get(f):
+                    errs.append("[%s/마무리] 필드 '%s' 가 비었다 (%s:%d)" % (d["date"], f, path, wr["_line"]))
         if not d["질문"] and pl is None:
             errs.append("[%s] 질문도 계획도 없다 (%s:%d)" % (d["date"], path, d["_line"]))
         for j, q in enumerate(d["질문"], 1):

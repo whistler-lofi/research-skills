@@ -34,6 +34,7 @@ CONFIG_NAME = ".research-skills.yml"
 DEFAULTS = {"log_dir": "daily", "backlog_file": "daily/backlog.md", "ticktick_project": ""}
 RE_DAY = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s*$")
 RE_PLAN = re.compile(r"^###\s*계획\s*[:：]?\s*$")
+RE_WRAP = re.compile(r"^###\s*마무리\s*[:：]?\s*$")
 RE_Q = re.compile(r"^###\s*질문\s*\d*\s*[:：]\s*(.+?)\s*$")
 RE_TRY = re.compile(r"^####\s*시도\s*\d*\s*[:：]\s*(.+?)\s*$")
 RE_KV = re.compile(r"^-\s*([^:：]+?)\s*[:：]\s*(.*)$")
@@ -111,11 +112,13 @@ def read_week(cfg, date):
         ln = ln.rstrip("\n")
         m = RE_DAY.match(ln)
         if m:
-            day = {"date": m.group(1), "계획": None, "질문": []}; days.append(day); cur = None; continue
+            day = {"date": m.group(1), "계획": None, "마무리": None, "질문": []}; days.append(day); cur = None; continue
         if day is None:
             continue
         if RE_PLAN.match(ln):
             day["계획"] = {}; cur = day["계획"]; continue
+        if RE_WRAP.match(ln):
+            day["마무리"] = {}; cur = day["마무리"]; continue
         m = RE_Q.match(ln)
         if m:
             cur = {"질문": m.group(1), "종류": "", "요약": "", "다음": []}; day["질문"].append(cur); continue
@@ -264,7 +267,7 @@ def last(cfg, today):
     found = None
     for w in range(LOOKBACK_WEEKS):
         days = read_week(cfg, today - dt.timedelta(days=7 * w))
-        past = [d for d in days if d["질문"] and d["date"] < str(today)]
+        past = [d for d in days if (d["질문"] or d["마무리"]) and d["date"] < str(today)]
         if past:
             found = past[-1]
             break
@@ -279,6 +282,8 @@ def last(cfg, today):
                 print("    요약: %s" % q["요약"])
             for i, nx in enumerate(q["다음"], 1):
                 print("    시도%d 다음 할 일: %s" % (i, nx))
+        if found.get("마무리", {}).get("계획 대비"):
+            print("  계획 대비: %s" % found["마무리"]["계획 대비"])
     plan = [d for d in read_week(cfg, today) if d["date"] == str(today) and d["계획"]]
     if plan:
         print("오늘 계획: 이미 있음 — %s" % plan[0]["계획"].get("오늘 질문", ""))
