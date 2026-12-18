@@ -3,7 +3,7 @@
 """daily-research-wrapup — 주간 연구 기록(md) 관리 + pptx 빌드.
 
 md 가 원본이고 pptx 는 생성물이다. pptx 를 직접 고치지 않는다 — md 를 고치고 다시 빌드한다.
-형식 규정은 같은 폴더 상위의 SKILL.md 를 따른다. 필드가 빠지면 어느 날 어느 필드인지 찍고 멈춘다.
+형식 규정은 같은 폴더 상위의 SKILL.md 와 references/format.md 를 따른다. 필드가 빠지면 어느 날 어느 필드인지 찍고 멈춘다.
 
 사용법
   python rwrap.py path  [DATE]     그 날짜가 속한 주의 md 경로를 찍는다 (기본: 오늘)
@@ -310,7 +310,7 @@ def parse(path, cats=None, subcats=None):
                         errs.append("[%s/질문 %d/시도 %d] 필드 '%s' 가 비었다 (%s:%d)"
                                     % (d["date"], j, i, f, path, t["_line"]))
     if errs:
-        sys.exit("\n".join(errs) + "\n— SKILL.md '기록 형식' 절을 지킬 것")
+        sys.exit("\n".join(errs) + "\n— SKILL.md 의 Output format 과 references/format.md 를 지킬 것")
     return days
 
 
@@ -560,7 +560,7 @@ def build(path, cfg):
 
 TEMPLATE = """# {wid}
 
-형식은 `SKILL.md` '기록 형식' 절. 이 파일이 원본이고 pptx 는
+형식은 `SKILL.md` 의 Output format 과 `references/format.md`. 이 파일이 원본이고 pptx 는
 `python rwrap.py build {wid}` 로 만든다 — pptx 를 직접 고치지 않는다.
 
 <!-- 하루치 블록을 이 아래에 append 한다. 같은 날짜가 이미 있으면 그 블록을 고친다. -->
