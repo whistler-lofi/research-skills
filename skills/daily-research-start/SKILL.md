@@ -109,3 +109,4 @@ description: 하루 연구를 5분 안에 시작하게 돕는다. 지난 기록�
 | `references/format.md` | 4단계에서 계획 블록을 저장할 때, backlog.md 목록 형식을 확인할 때 |
 | `references/exceptions.md` | 스크립트가 오류나 경고를 냈을 때 |
 | `references/config.md` | 설정 키와 명령 목록 |
+| `../../docs/skill-map.md` | 다른 skill 과 어떤 파일로 이어지는지 볼 때 |

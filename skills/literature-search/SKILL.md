@@ -125,3 +125,4 @@ description: 사용자가 준 주제와 비슷한 연구를 출판 논문 · pre
 | `references/sources.md` | 5단계에서 소스별 찾는 법과 도구 한계 |
 | `references/exceptions.md` | `check` 나 `save` 가 오류나 경고를 냈을 때 |
 | `references/config.md` | 설정 키와 명령 목록 |
+| `../../docs/skill-map.md` | 다른 skill 과 어떤 파일로 이어지는지 볼 때 |

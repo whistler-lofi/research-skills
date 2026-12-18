@@ -36,7 +36,7 @@
 
 | 폴더 | 뜻 | 이 저장소 |
 |---|---|---|
-| `docs/` | 사용법 · 설계 문서 | 설치 · git 운영 · 테스트 · 설계 원칙 |
+| `docs/` | 사용법 · 설계 문서 | 설치 · git 운영 · 테스트 · 설계 원칙 · skill 관계도 |
 | `templates/` | 복사해서 출발점으로 쓰는 양식 | 맨 위 = 여러 skill 공통, `skills/<이름>/templates/` = 그 skill 전용 |
 | `examples/` | 동작을 보여 주는 예시 · 테스트 입력 | `skills/<이름>/examples/sample-project/` |
 | `scripts/` | 실행하는 스크립트 | `skills/<이름>/scripts/rwrap.py` |

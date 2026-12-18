@@ -51,6 +51,7 @@ pip install pyyaml python-pptx Pillow
 
 - 업데이트: `git pull` → 링크로 연결한 프로젝트 전부 자동 반영
 - 상세: [docs/installation.md](docs/installation.md)
+- skill 끼리 어떻게 이어지는지: [docs/skill-map.md](docs/skill-map.md)
 
 ## 사용
 
@@ -75,7 +76,7 @@ python .claude/skills/literature-search/scripts/litsearch.py check      # 주제
 research-skills/
 ├── skills/      AI 가 실행하는 skill
 ├── guides/      사람이 읽는 자료
-├── docs/        설치 · git 운영 · 테스트 · 설계 원칙 · SKILL.md 작성법
+├── docs/        설치 · git 운영 · 테스트 · 설계 원칙 · SKILL.md 작성법 · skill 관계도
 ├── .claude-plugin/   Claude Code 플러그인 설정
 ├── templates/   공통 설정 템플릿 research-skills.example.yml
 ├── install.sh   직접 연결용 설치 스크립트

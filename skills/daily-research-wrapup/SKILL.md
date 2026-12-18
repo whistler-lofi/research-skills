@@ -123,3 +123,4 @@ md 가 원본이고 pptx 는 생성물이다. 고칠 때는 md 를 고치고 다
 | `references/slides.md` | 빌드 결과가 예상과 다를 때, 슬라이드 모양을 확인할 때 |
 | `references/exceptions.md` | `check` 나 `build` 가 오류를 냈을 때 |
 | `references/config.md` | 설정 키, `categories` 구조, 명령 목록 |
+| `../../docs/skill-map.md` | 다른 skill 과 어떤 파일로 이어지는지 볼 때 |

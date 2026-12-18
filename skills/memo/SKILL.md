@@ -87,6 +87,12 @@ description: 머릿속에 걸린 할 일과 아이디어를 바로 backlog.md �
 - [x] GRN tool 후보 3개 비교 #2026-12-05 — 완료 2026-12-09
 ```
 
+## 더 보기
+
+| 파일 | 열 때 |
+|---|---|
+| `../../docs/skill-map.md` | 다른 skill 과 어떤 파일로 이어지는지 볼 때 |
+
 ## 설정
 
 `.research-skills.yml` 의 키 두 개를 daily-research-start 와 함께 쓴다.
