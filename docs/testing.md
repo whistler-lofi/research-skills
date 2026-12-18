@@ -1,7 +1,19 @@
 # 테스트 기준
 
-`skills/daily-research-wrapup/examples/sample-project/` 가 회귀 테스트용 고정 입력이다.
-그 안의 기록은 **가상 데이터**이고 실제 연구 결과가 아니다.
+스크립트를 고친 뒤 무엇이 어떻게 나와야 하는지를 적어 둔 회귀 테스트 명세다.
+skill 마다 절이 하나씩 있고, 각 절은 그 skill 의 고정 입력과 기대 결과를 담는다.
+
+| skill | 스크립트 | 고정 입력 |
+|---|---|---|
+| daily-research-wrapup | `rwrap.py` | `skills/daily-research-wrapup/examples/sample-project/` |
+| daily-research-start | `rstart.py` | 위와 같은 것을 임시 폴더에 복사해서 쓴다 |
+| memo | `rstart.py` 의 `backlog` | 따로 없다. S6, S7, S12, S13 이 memo 가 쓰는 명령을 덮는다 |
+| literature-search | `litsearch.py` | `skills/literature-search/examples/sample-project/` |
+
+고정 입력 안의 기록은 전부 **가상 데이터**이고 실제 연구 결과가 아니다.
+예시 원본을 건드리지 않게 임시 폴더에 복사해서 돌린다.
+
+## daily-research-wrapup — rwrap.py
 
 ```bash
 cd skills/daily-research-wrapup/examples/sample-project
@@ -10,7 +22,10 @@ python ../../scripts/rwrap.py build 2026-11-30_2026-12-06_1W
 
 기대 출력: `... .pptx  — 4일 · 질문 5개 · 시도 7개 · 슬라이드 14장`
 
-## 정상 경로
+빌드를 다시 돌리면 예제 pptx 가 내용은 같아도 바뀐 것으로 보인다. zip 타임스탬프 때문이다.
+테스트 후 `git checkout -- skills/daily-research-wrapup/examples/sample-project/daily/2026-12/*.pptx` 로 되돌린다.
+
+### 정상 경로
 
 | # | 입력 | 기대 결과 |
 |---|---|---|
@@ -34,7 +49,7 @@ python ../../scripts/rwrap.py build 2026-11-30_2026-12-06_1W
 | N8 | 설정 파일 없음 | 기본값으로 동작하고 현재 폴더를 루트로 본다 |
 | N9 | 월 경계 주 (`path 2026-12-31`) | `daily/2027-01/2026-12-28_2027-01-03_1W.md` — 끝나는 달 폴더에 들어간다 |
 
-## 예외 경로 (전부 exit code 1, 사람이 읽을 수 있는 한 줄)
+### 예외 경로 — 전부 exit code 1, 사람이 읽을 수 있는 한 줄
 
 | #   | 입력                                              | 기대 메시지                                                                                                 |
 | --- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -54,18 +69,9 @@ python ../../scripts/rwrap.py build 2026-11-30_2026-12-06_1W
 
 E1·E2 는 파싱을 끝까지 한 뒤 **모든 누락을 한 번에** 보고한다. 하나 고치고 다시 돌리는 일을 줄이기 위함이다.
 
-## 아직 검증하지 않은 것
-
-- Claude Code / Claude Science / Codex 에서의 실제 skill 호출 (설치 경로 규약만 확인함)
-- Windows 에서의 경로 처리
-- 실제 연구 프로젝트에서 1주일 이상 연속 사용
-
-빌드를 다시 돌리면 예제 pptx 가 (내용은 같아도) 바뀐 것으로 보인다 — zip 타임스탬프 때문이다.
-테스트 후 `git checkout -- skills/daily-research-wrapup/examples/sample-project/daily/2026-12/*.pptx` 로 되돌린다.
-
 ## daily-research-start — rstart.py
 
-예시 프로젝트를 임시 폴더에 복사해서 돌린다. 예시 원본을 건드리지 않게.
+memo 도 이 스크립트의 `backlog` 명령을 쓴다. S6, S7, S12, S13 이 memo 의 동작을 함께 덮는다.
 
 ```bash
 cp -r skills/daily-research-wrapup/examples/sample-project /tmp/t1 && cd /tmp/t1
@@ -100,7 +106,9 @@ python <repo>/skills/literature-search/scripts/litsearch.py check
 
 기대 출력: `통과 — 주제 1개 · 표 9줄`
 
-예시를 처음부터 다시 만드는 순서 — 빈 폴더에 `.research-skills.yml` · `inputs/` 만 두고
+### 예시를 처음부터 다시 만드는 순서
+
+빈 폴더에 `.research-skills.yml` · `inputs/` 만 두고
 
 | 단계 | 명령 | 기대 결과 |
 |---|---|---|
@@ -110,7 +118,7 @@ python <repo>/skills/literature-search/scripts/litsearch.py check
 | 4 | `init … --date 2026-12-22` → bioRxiv 줄만 실패 | 새 기록이 위에 |
 | 5 | `save at2_fate_determine inputs/new-2026-12-22.example.csv --date 2026-12-22` | `…_2026-12-22_updated.csv` 9줄 · 새것 4 · 이미 있던 것 1 · preprint → 출판 1. 1 · 6 · 2, Review 1편. 핵심 논문 전부 O |
 
-정상 경로
+### 정상 경로
 
 | # | 입력 | 기대 결과 |
 |---|---|---|
@@ -129,7 +137,7 @@ python <repo>/skills/literature-search/scripts/litsearch.py check
 | L13 | `리뷰: 포함` → `제외` 로 바꾸고 `save` | `리뷰: 제외 → 지난 표의 리뷰 1편을 이번 표에서 뺐다`. 지난 파일의 Review 줄은 그대로 |
 | L14 | `topics` | 끝에 `리뷰 포함 1편` |
 
-예외 경로 — 전부 exit code 1, 전부 모아 한 번에
+### 예외 경로 — 전부 exit code 1, 전부 모아 한 번에
 
 | # | 입력 | 기대 메시지 |
 |---|---|---|
@@ -153,7 +161,13 @@ python <repo>/skills/literature-search/scripts/litsearch.py check
 | LE19 | 주제 `리뷰: 가끔` | `주제 '리뷰' 는 포함 · 제외 중 하나 — '가끔'` |
 | LE12 | 핵심 논문이 최신 표에 없음 | **실패가 아니라 경고** `경고: … 핵심 논문 '…' 가 최신 표에 없다` — 표는 저장하고 원인을 찾게 한다 |
 
-아직 검증하지 않은 것
+### 아직 검증하지 않은 것
 
-- 실제 소스 검색 → 검색은 AI 도구 몫. 스크립트 테스트 범위 밖
+- 실제 소스 검색. 검색은 AI 도구 몫이라 스크립트 테스트 범위 밖이다
 - 표가 수백 줄일 때 엑셀에서 읽기 편한지
+
+## 저장소 전체에서 아직 검증하지 않은 것
+
+- Claude Code, Claude Science, Codex 에서의 실제 skill 호출. 설치 경로 규약만 확인했다
+- Windows 에서의 경로 처리
+- 실제 연구 프로젝트에서 1주일 이상 연속 사용
