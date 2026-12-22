@@ -1,0 +1,12 @@
+# daily-raw 카테고리 enum
+# 프로젝트 루트의 `.research-skills.yml` 의 `raw_categories` 키로 덮어쓸 수 있다.
+# 자유 입력 금지 — 이 enum 안에서만 고른다. 하위 태그는 자유.
+
+raw_categories:
+  - method           # 방법·파이프라인·툴 선택 관련
+  - result           # 실험·분석에서 나온 사실
+  - interpretation   # 결과에 대한 해석·가설
+  - decision         # 분석 방향·범위에 대한 판단
+  - literature       # 논문·문서·URL 에서 알아낸 것
+  - debug            # 에러·환경·버그 추적
+  - qc               # 품질·검증·sanity check
