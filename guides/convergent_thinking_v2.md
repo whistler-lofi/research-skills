@@ -2,7 +2,7 @@
 
 > 원본: [convergent_thinking_v2.docx](convergent_thinking_v2.docx) · 발표용: [convergent_thinking_v2.pptx](convergent_thinking_v2.pptx)
 >
-> v1 과 달라진 점: 다섯 가지 능력 → 세 가지 능력. 우선순위 설정 · 판단 기준의 명시를 수렴적 사고 안의 기준으로 옮겼다 — [v1](convergent_thinking.md)
+> v1 과 달라진 점: 다섯 가지 능력 → 세 가지 능력. 우선순위 설정 · 판단 기준의 명시를 수렴적 사고 안의 기준으로 옮겼다
 
 2026.12.09 · v2 / 개인 연구 및 일상 사고 훈련
 

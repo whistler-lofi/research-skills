@@ -19,7 +19,8 @@ Exploration → Analysis → Conclusion → Documentation → Knowledge accumula
 | [daily-research-start](skills/daily-research-start/SKILL.md) | skill | 지난번 여기까지 → 오늘 질문 하나 + 15분 첫 행동, 5분 안에 시작 |
 | [daily-research-wrapup](skills/daily-research-wrapup/SKILL.md) | skill | 하루 연구 → 질문별 결론 → 주간 md + pptx |
 | [literature-search](skills/literature-search/SKILL.md) | skill | 주제 → 논문 · preprint · 학회 · 과제 · 데이터까지 비슷한 연구 → 세 축 비교 → 주제별 날짜 CSV |
-| [발산에서 수렴으로 v2](guides/convergent_thinking_v2.md) | guide | 구조화 → 수렴 → 종결 사고 훈련 ([docx](guides/convergent_thinking_v2.docx) · [pptx](guides/convergent_thinking_v2.pptx) · [v1](guides/convergent_thinking.md)) |
+| [발산에서 수렴으로 v2](guides/convergent_thinking_v2.md) | guide | 구조화 → 수렴 → 종결 사고 훈련 ([docx](guides/convergent_thinking_v2.docx) · [pptx](guides/convergent_thinking_v2.pptx)) |
+| [컨텍스트 전달하기](guides/컨텍스트_배달부.md) | guide | AI 에게 줄 맥락 9가지 → 고정 · 변동으로 나눠 둘 곳 정하기, 질문할 때 붙일 3가지 |
 
 - skill: AI 가 읽고 실행
 - guide: 사람이 읽고 참고 (md 기준, docx·pptx 는 원본 보관)
