@@ -298,28 +298,64 @@ def parse(path, cats=None, subcats=None):
             for f in Q_FIELDS:
                 if not q.get(f):
                     errs.append("[%s/질문 %d] 필드 '%s' 가 비었다 (%s:%d)" % (d["date"], j, f, path, q["_line"]))
-            if cats and q.get("종류"):
-                hit = [c for c in cats if c.lower() == q["종류"].lower()]
-                if hit:
-                    q["종류"] = hit[0]                # 대소문자는 설정 목록 표기로 맞춘다
-                else:
-                    errs.append("[%s/질문 %d] 종류 '%s' 는 목록에 없다 — %s 중 하나 (%s:%d)"
-                                % (d["date"], j, q["종류"], " · ".join(cats), path, q["_line"]))
-            # 세부종류: 쉼표로 여러 개. 설정에 그 종류의 목록이 있으면 목록 안에서만
-            q["_sub"] = split_multi(q.get("세부종류", ""))
-            allowed = (subcats or {}).get(q.get("종류", "").lower())
-            if allowed:
-                fixed = []
-                for v in q["_sub"]:
-                    hit = [a for a in allowed if a.lower() == v.lower()]
-                    if hit:
-                        fixed.append(hit[0])
+            # 종류 쌍 추출. 두 포맷 지원:
+            #   구: `- 종류: analysis` + `- 세부종류: Clustering, RNA`
+            #   신: `- 종류:` 뒤 들여쓴 `- X / Y` 불릿 1~2개 (축 A 필수 + 선택적 축 B=paper)
+            raw_k = str(q.get("종류", "")).strip()
+            pairs = []   # [(종류, 세부종류), ...]
+            if raw_k.startswith("-") or re.search(r"\s-\s", raw_k):
+                for it in [x.strip() for x in re.split(r"\s*-\s+", raw_k) if x.strip()]:
+                    if "/" in it:
+                        kk, ss = [x.strip() for x in it.split("/", 1)]
                     else:
-                        errs.append("[%s/질문 %d] 세부종류 '%s' 는 %s 목록에 없다 — %s 중에서 (%s:%d)"
-                                    % (d["date"], j, v, q["종류"], " · ".join(allowed), path, q["_line"]))
-                q["_sub"] = fixed
-            if q["_sub"]:
-                q["세부종류"] = ", ".join(q["_sub"])
+                        kk, ss = it.strip(), ""
+                    pairs.append((kk, ss))
+            elif raw_k:
+                pairs.append((raw_k, str(q.get("세부종류", "")).strip()))
+
+            # 카테고리 · 세부종류 검증. 결과물은 표기 표준화된 pairs
+            fixed_pairs = []
+            for kk, ss in pairs:
+                if cats:
+                    hit = [c for c in cats if c.lower() == kk.lower()]
+                    if hit:
+                        kk = hit[0]
+                    else:
+                        errs.append("[%s/질문 %d] 종류 '%s' 는 목록에 없다 — %s 중에서 (%s:%d)"
+                                    % (d["date"], j, kk, " · ".join(cats), path, q["_line"]))
+                        continue
+                sub_items = split_multi(ss)
+                allowed = (subcats or {}).get(kk.lower())
+                if allowed and sub_items:
+                    fixed = []
+                    for v in sub_items:
+                        hit = [a for a in allowed if a.lower() == v.lower()]
+                        if hit:
+                            fixed.append(hit[0])
+                        else:
+                            errs.append("[%s/질문 %d] 세부종류 '%s' 는 %s 목록에 없다 — %s 중에서 (%s:%d)"
+                                        % (d["date"], j, v, kk, " · ".join(allowed), path, q["_line"]))
+                    sub_items = fixed
+                fixed_pairs.append((kk, ", ".join(sub_items)))
+
+            # 축 A 1개 필수, 축 B(paper) 는 0 또는 1개
+            a_pairs = [p for p in fixed_pairs if p[0].lower() != "paper"]
+            b_pairs = [p for p in fixed_pairs if p[0].lower() == "paper"]
+            if not a_pairs and fixed_pairs:
+                errs.append("[%s/질문 %d] 축 A 종류 (analysis/literature/planning/other) 가 하나는 있어야 한다 (%s:%d)"
+                            % (d["date"], j, path, q["_line"]))
+            if len(b_pairs) > 1:
+                errs.append("[%s/질문 %d] 'paper' 는 한 번만 달 수 있다 (%s:%d)"
+                            % (d["date"], j, path, q["_line"]))
+
+            q["쌍"] = a_pairs + b_pairs[:1]
+            if a_pairs:
+                q["종류"] = a_pairs[0][0]
+                q["세부종류"] = a_pairs[0][1]
+                q["_sub"] = split_multi(a_pairs[0][1])
+            else:
+                q["_sub"] = []
+            q["_paper"] = b_pairs[0] if b_pairs else None
             for i, t in enumerate(q["시도"], 1):
                 for f in TRY_FIELDS:
                     if not t.get(f):
@@ -520,11 +556,17 @@ def build(path, cfg):
         tb(s, MARGIN, 0.40, W - 3.3, 0.7, qtitle, tsize, bold=True)
         top = 0.40 + est_lines(qtitle, W - 3.3, tsize) * (tsize + BUMP) * 1.35 / 72 + 0.3
         rule(s, top - 0.12)
-        # 종류 | 세부종류 를 한 줄에 나란히
+        # 종류 | 세부종류 를 한 줄에 — 축 A, 그 다음 (있으면) paper
         label_block(s, MARGIN, top, 2.4, "종류", q["종류"], 13, bold=True, color=KIND)
         if q.get("세부종류"):
             label_block(s, MARGIN + 2.8, top, W - 2 * MARGIN - 2.8, "세부종류", q["세부종류"], 13, bold=True, color=SUBKIND)
         top += block_h(q["종류"], 2.4, 13)
+        if q.get("_paper"):
+            pk, ps = q["_paper"]
+            label_block(s, MARGIN, top, 2.4, "paper", pk, 13, bold=True, color=KIND)
+            if ps:
+                label_block(s, MARGIN + 2.8, top, W - 2 * MARGIN - 2.8, "section", ps, 13, bold=True, color=SUBKIND)
+            top += block_h(pk, 2.4, 13)
         blocks = [("한 일", q["한 일"], False, INK), ("요약", q["요약"], True, ACCENT)]
         for k in Q_OPTIONAL:
             if k != "세부종류" and q.get(k):

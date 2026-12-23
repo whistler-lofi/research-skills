@@ -17,12 +17,13 @@
 | `font` | `맑은 고딕` | pptx 글꼴 |
 | `accent` | `2E7DB8` | `요약` 과 `결론` 강조색. RRGGBB |
 | `slide_w_in` / `slide_h_in` | `13.333` / `7.5` | 슬라이드 크기. 인치 |
-| `categories` | `analysis`, `literature`, `planning`, `other`. 세부종류 목록 없음 | 종류와 세부종류의 목록과 뜻 |
+| `categories` | 축 A: `analysis`, `literature`, `planning`, `other` / 축 B: `paper`. 세부종류 목록 없음 | 두 축의 종류와 세부종류 목록·뜻 |
 
 ## categories 구조
 
 ```yaml
 categories:
+  # 축 A — 답한 방식 (1개 필수)
   analysis:
     description: "내 데이터를 직접 돌려서 답했다"
     subcategories:
@@ -33,10 +34,19 @@ categories:
     subcategories:
       Tool: "tool 개발 논문"
   planning: "무엇을 할지 설계 · 계획했다"
+  # 축 B — 논문 작성 위치 (선택, 축 A 와 함께)
+  paper:
+    description: "논문 쓸 때 어디에 들어갈 내용인가"
+    subcategories:
+      intro: "Introduction"
+      result: "Results"
+      method: "Methods"
+      discussion: "Discussion"
+      limitation: "Limitations"
   other:
 ```
 
-- `categories` 아래 이름이 `종류` 에 쓸 수 있는 값이다
+- `categories` 아래 이름이 `종류` 에 쓸 수 있는 값이다. 축 A 종류는 한 질문에 1개 필수, 축 B 종류(`paper`)는 선택 — 두 축을 **함께** 달 수 있다
 - `subcategories` 아래 이름이 그 종류의 `세부종류` 에 쓸 수 있는 값이다. 없으면 자유 입력이다
 - `description` 과 세부종류 뒤 설명은 AI 가 분류할 때 읽는 기준이다. 값을 추가하면 설명도 함께 적는다
 - 설명은 큰따옴표로 감싼다. 콜론이 들어가도 깨지지 않는다

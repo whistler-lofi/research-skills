@@ -19,13 +19,15 @@ literature_dir: daily/literature        # 주제 폴더를 두는 곳
 literature_sources:                     # 매번 도는 소스 = topic.md 검색 기록 표의 줄
   [PubMed, Europe PMC, Europe PMC preprint, bioRxiv, medRxiv, 학회 초록, NIH RePORTER, GEO, 인용 추적]
 
-# 종류 · 세부종류
-#   종류 = 그날 질문에 어떻게 답했는가. 질문의 '종류' 필드에 이 이름 중 하나를 적는다
-#   세부종류 = 종류 안에서 무엇을 했는가. 질문의 '세부종류' 필드에 쉼표로 여러 개
+# 종류 · 세부종류 (두 축)
+#   축 A — 답한 방식: analysis / literature / planning / other 중 하나 (필수)
+#   축 B — 논문 작성 위치: paper (선택). 축 A 와 함께 달 수 있다
+#   한 질문은 축 A 1개 필수 + 축 B 선택 → 최대 2개. md 에는 `- 종류 / 세부종류` 리스트로 적는다
 #   subcategories 가 있는 종류 → 그 목록 안에서만 고른다. 없는 종류 → 자유 입력
 #   AI 는 description 과 각 세부종류 설명을 보고 고른다 → 값을 추가하면 설명도 함께 적는다
 #   tool 문서를 읽고 그날 바로 돌려 봤다면 analysis, 읽기만 했으면 literature
 categories:
+  # 축 A — 답한 방식
   analysis:
     description: "내 데이터를 직접 돌려서 답했다"
     subcategories:
@@ -44,5 +46,14 @@ categories:
       Docs: "공식 문서 · 튜토리얼 · URL"
   planning:
     description: "무엇을 할지 설계 · 계획했다"
+  # 축 B — 논문 작성 위치 (축 A 와 함께 달 수 있다)
+  paper:
+    description: "논문 쓸 때 어디에 들어갈 내용인가"
+    subcategories:
+      intro: "Introduction — 배경, 선행 연구, 문제 제기"
+      result: "Results — 분석 결과, figure 설명"
+      method: "Methods — 사용한 분석 방법 · 파라미터 · 데이터 처리"
+      discussion: "Discussion — 결과 해석, 선행 연구와 비교, 의의"
+      limitation: "Limitations — 한계, 교락, 재현성 주의사항"
   other:
     description: "위에 안 맞는 것"

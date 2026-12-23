@@ -1,12 +1,40 @@
-# daily-raw 카테고리 enum
-# 프로젝트 루트의 `.research-skills.yml` 의 `raw_categories` 키로 덮어쓸 수 있다.
-# 자유 입력 금지 — 이 enum 안에서만 고른다. 하위 태그는 자유.
+# daily-raw · daily-research-wrapup 공유 카테고리 체계
+# 프로젝트 루트의 `.research-skills.yml` 의 `categories` 키로 덮어쓸 수 있다.
+# 두 skill 이 같은 키를 공유한다 — raw 와 wrapup 이 같은 체계로 분류한다.
+#
+# 종류 = 그 질문을 어떻게 다뤘는가 (두 축 — 답한 방식 · 논문 작성 위치)
+#   · 답한 방식 축: analysis / literature / planning / other 중 하나
+#   · 논문 작성 위치 축: paper (세부로 intro/result/method/discussion/limitation)
+#   한 블록은 두 축에서 각각 하나씩 종류를 가질 수 있다 (예: literature - Method + paper - method).
+# 세부종류 = 종류 안에서 무엇을 다뤘는가
+# subcategories 가 있는 종류 → 그 목록 안에서만 고른다. 없는 종류 → 자유 입력.
 
-raw_categories:
-  - method           # 방법·파이프라인·툴 선택 관련
-  - result           # 실험·분석에서 나온 사실
-  - interpretation   # 결과에 대한 해석·가설
-  - decision         # 분석 방향·범위에 대한 판단
-  - literature       # 논문·문서·URL 에서 알아낸 것
-  - debug            # 에러·환경·버그 추적
-  - qc               # 품질·검증·sanity check
+categories:
+  analysis:
+    description: "내 데이터를 직접 돌려서 답했다"
+    subcategories:
+      QC: "세포 · 유전자 필터링, 품질 지표 확인"
+      Clustering: "군집화, resolution 결정"
+      Annotation: "cluster 에 세포형 이름 붙이기"
+      GRN analysis: "유전자 조절 네트워크 추론"
+      RNA: "RNA 데이터만 사용"
+      RNA+ATAC: "RNA 와 ATAC 을 함께 사용"
+  literature:
+    description: "남이 쓴 자료를 읽고 답했다 — 논문 · tool 논문 · 문서 · URL 모두"
+    subcategories:
+      Biology: "생물학적 사실 확인. 예: DATP marker 정의 비교"
+      Method: "분석 방법 · benchmark 논문"
+      Tool: "tool 개발 논문"
+      Docs: "공식 문서 · 튜토리얼 · URL"
+  planning:
+    description: "무엇을 할지 설계 · 계획했다"
+  paper:
+    description: "논문 작성 시 어디에 쓸 내용인가 — 다른 종류와 **함께** 달 수 있다"
+    subcategories:
+      intro: "Introduction — 배경, 선행 연구, 문제 제기"
+      result: "Results — 분석 결과, figure 설명"
+      method: "Methods — 사용한 분석 방법 · 파라미터 · 데이터 처리"
+      discussion: "Discussion — 결과 해석, 선행 연구와 비교, 의의"
+      limitation: "Limitations — 한계, 교락, 재현성 주의사항"
+  other:
+    description: "위에 안 맞는 것"
