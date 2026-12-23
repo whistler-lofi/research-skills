@@ -17,6 +17,7 @@
 | `font` | `맑은 고딕` | pptx 글꼴 |
 | `accent` | `2E7DB8` | `요약` 과 `결론` 강조색. RRGGBB |
 | `slide_w_in` / `slide_h_in` | `13.333` / `7.5` | 슬라이드 크기. 인치 |
+| `raw_file_suffix` | `_raw` | daily-raw 가 쓰는 원문 파일의 접미사. 주간 md 와 같은 폴더에 `<주 ID><접미사>.md` |
 | `categories` | 축 A: `analysis`, `literature`, `planning`, `other` / 축 B: `paper`. 세부종류 목록 없음 | 두 축의 종류와 세부종류 목록·뜻 |
 
 ## categories 구조
@@ -60,6 +61,7 @@ categories:
 | `init [TARGET]` | 그 주 md 와 `assets/<날짜>/` 를 만든다. 있으면 덮어쓰지 않는다 |
 | `check TARGET` | 필수 필드, 종류, 세부종류, 머리글 순서를 검사한다 |
 | `build TARGET` | md 에서 pptx 를 만든다 |
+| `from-raw [TARGET]` | daily-raw 가 쓴 `<주ID>_raw.md` 를 읽어 wrapup 포맷 draft 를 stdout 으로. 자동 채움 (질문·종류·출처·현재상태→결론·다음할일) 외에는 `<TODO>` 자리. 주간 md 에 직접 쓰지는 않는다 |
 
 TARGET 은 md 경로, 주 ID, `YYYY-MM-DD` 중 하나다.
 의존성은 `PyYAML` 이 설정 파일이 있을 때, `python-pptx` 와 `Pillow` 가 `build` 에만 필요하다.

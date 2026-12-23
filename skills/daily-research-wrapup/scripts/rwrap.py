@@ -6,10 +6,11 @@ md 가 원본이고 pptx 는 생성물이다. pptx 를 직접 고치지 않는�
 형식 규정은 같은 폴더 상위의 SKILL.md 와 references/format.md 를 따른다. 필드가 빠지면 어느 날 어느 필드인지 찍고 멈춘다.
 
 사용법
-  python rwrap.py path  [DATE]     그 날짜가 속한 주의 md 경로를 찍는다 (기본: 오늘)
-  python rwrap.py init  [DATE]     없으면 템플릿으로 만들고 경로를 찍는다
-  python rwrap.py check [TARGET]   파싱·검증만 한다 (pptx 를 만들지 않는다)
-  python rwrap.py build [TARGET]   md -> pptx
+  python rwrap.py path     [DATE]     그 날짜가 속한 주의 md 경로를 찍는다 (기본: 오늘)
+  python rwrap.py init     [DATE]     없으면 템플릿으로 만들고 경로를 찍는다
+  python rwrap.py check    [TARGET]   파싱·검증만 한다 (pptx 를 만들지 않는다)
+  python rwrap.py build    [TARGET]   md -> pptx
+  python rwrap.py from-raw [TARGET]   daily-raw 가 쓴 <주ID>_raw.md -> wrapup draft 를 stdout 으로
 
 DATE    = YYYY-MM-DD
 TARGET  = md 파일 경로 | 주 ID(2026-11-30_2026-12-06_1W) | YYYY-MM-DD | 생략 시 오늘
@@ -32,6 +33,7 @@ DEFAULTS = {
     "backlog_file": "daily/backlog.md",   # backlog.md 목록 — daily-research-start · wrapup 이 같이 쓴다
     "project_file": "PROJECT.md",         # 프로젝트 설명 파일 — daily-research-start 가 기록이 없을 때 읽는다
     "ticktick_project": "",              # 미해결 항목을 알림용으로 넣을 TickTick 프로젝트 이름. 빈값 = 안 씀
+    "raw_file_suffix": "_raw",            # daily-raw 가 쓰는 원문 파일의 접미사 (주간 md 와 같은 폴더)
 }
 DEFAULT_CATEGORIES = ["analysis", "literature", "planning", "other"]   # 세부종류 목록 없음 = 자유 입력
 CONFIG_NAME = ".research-skills.yml"
@@ -155,6 +157,13 @@ def week_id(date):
 def week_md_path(cfg, date):
     wid, month = week_id(date)
     return os.path.join(log_root(cfg), month, wid + ".md")
+
+
+def week_raw_path(cfg, date):
+    """daily-raw 가 쓰는 주간 원문 파일 — 주간 md 와 같은 폴더, 접미사만 다름."""
+    suf = cfg.get("raw_file_suffix") or DEFAULTS["raw_file_suffix"]
+    wid, month = week_id(date)
+    return os.path.join(log_root(cfg), month, wid + suf + ".md")
 
 
 def assets_dir(cfg, date):
@@ -637,6 +646,153 @@ def init(cfg, date):
     return path
 
 
+# ---------------------------------------------------------------- raw.md → wrapup draft
+#
+# daily-raw 가 쓰는 원문 포맷 (H3 머리글로 필드 구분):
+#
+#   ## YYYY-MM-DD (요일)
+#   ### 질문
+#   <text>
+#   ### 종류
+#   - literature / Method
+#   - paper / method
+#   ### 답
+#   <multi-line>
+#   ### 현재 상태     (선택)
+#   ### 다음 할 일    (선택)
+#
+# wrapup 포맷 (리스트 KV) 로 draft 를 뽑는다. 자동 매핑이 가능한 필드만 채우고,
+# 사람(또는 Claude) 판단이 필요한 요약·시도 분해·해석 등은 <TODO> 로 둔다.
+
+RE_RAW_DAY = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})(?:\s*\([^)]*\))?\s*$")
+RE_RAW_H3 = re.compile(r"^###\s+(\S.*?)\s*$")
+RAW_FIELDS = ("질문", "종류", "답", "현재 상태", "다음 할 일")
+
+
+def parse_raw(path):
+    """raw.md 를 [{date, blocks: [{질문, 종류, 답, 현재 상태, 다음 할 일}]}] 로 파싱.
+
+    각 '### 질문' 이 새 블록 시작. 그 블록 안에서 뒤따르는 H3 머리글들이 필드가 된다.
+    인식하지 못하는 H3 는 무시 (내용도 흘려 보냄).
+    """
+    if not os.path.exists(path):
+        sys.exit("없음: %s   — daily-raw 가 쓴 원문 파일이 있어야 한다" % path)
+    days = []
+    cur_day = None
+    cur_block = None
+    cur_field = None
+    for ln in open(path, encoding="utf-8"):
+        if ln.startswith("<!--"):
+            continue                     # 머리 주석 한 줄 무시 (여러 줄 주석은 지원 안 함)
+        m = RE_RAW_DAY.match(ln)
+        if m:
+            cur_day = {"date": m.group(1), "blocks": []}
+            days.append(cur_day)
+            cur_block = None
+            cur_field = None
+            continue
+        m = RE_RAW_H3.match(ln)
+        if m:
+            name = m.group(1).strip()
+            if name == "질문":
+                cur_block = {k: "" for k in RAW_FIELDS}
+                if cur_day is None:
+                    sys.exit("%s  '### 질문' 이 '## YYYY-MM-DD' 보다 먼저 나왔다" % path)
+                cur_day["blocks"].append(cur_block)
+                cur_field = "질문"
+            elif cur_block is not None and name in cur_block:
+                cur_field = name
+            else:
+                cur_field = None
+            continue
+        if cur_block is not None and cur_field is not None:
+            cur_block[cur_field] += ln
+    for d in days:
+        for b in d["blocks"]:
+            for k in b:
+                b[k] = b[k].strip()
+    return days
+
+
+def parse_raw_kinds(text):
+    """raw 의 '### 종류' 아래 리스트 → [(종류, 세부종류), ...].
+
+    각 줄이 '- X / Y' 또는 '- X'. '/' 가 없으면 세부종류는 빈 문자열.
+    """
+    pairs = []
+    for ln in text.splitlines():
+        s = ln.strip()
+        if s.startswith("-"):
+            s = s[1:].strip()
+        if not s:
+            continue
+        if "/" in s:
+            k, v = [x.strip() for x in s.split("/", 1)]
+        else:
+            k, v = s, ""
+        if k:
+            pairs.append((k, v))
+    return pairs
+
+
+def draft_from_raw(days, raw_path):
+    """raw 블록들 → wrapup 포맷 draft 문자열.
+
+    자동 채움: 질문 · 종류 · 출처 · (있으면) 결론·다음 할 일.
+    <TODO>: 한 일 · 요약 · 시도 이름 · 해석. raw 에서 기계적으로 뽑아낼 수 없는 것들.
+    """
+    out = []
+    for d in days:
+        if not d["blocks"]:
+            continue
+        out.append("## %s" % d["date"])
+        out.append("")
+        for j, b in enumerate(d["blocks"], 1):
+            q_text = " ".join(b["질문"].split())     # 질문을 한 줄로 평탄화
+            out.append("### 질문 %d: %s" % (j, q_text or "<TODO: 질문>"))
+            pairs = parse_raw_kinds(b["종류"])
+            if pairs:
+                out.append("- 종류:")
+                for kk, ss in pairs:
+                    out.append("  - %s / %s" % (kk, ss) if ss else "  - %s" % kk)
+            else:
+                out.append("- 종류: <TODO>")
+            # 답 → '한 일' 힌트. raw 답 첫 줄을 보여 주지만 wrapup 의 '한 일' 은 짧아야 한다
+            ans_first = (b["답"].split("\n", 1)[0] if b["답"] else "").strip()
+            hint = ans_first[:80] + ("…" if len(ans_first) > 80 else "") if ans_first else "(답 비어 있음)"
+            out.append("- 한 일: <TODO: raw 답 참고. 첫 줄 = %s>" % hint)
+            out.append("- 요약: <TODO: 결론 한 줄>")
+            out.append("")
+            out.append("#### 시도 1: <TODO>")
+            if b["현재 상태"]:
+                cur = " ".join(b["현재 상태"].split())
+                out.append("- 결론: %s" % cur)
+            else:
+                out.append("- 결론: <TODO>")
+            out.append("- 해석: <TODO>")
+            if b["다음 할 일"]:
+                nxt = " ".join(b["다음 할 일"].split())
+                out.append("- 다음 할 일: %s" % nxt)
+            else:
+                out.append("- 다음 할 일: <TODO>")
+            out.append("- 출처: %s" % raw_path)
+            out.append("")
+    return "\n".join(out).rstrip() + "\n"
+
+
+def resolve_raw_target(cfg, target):
+    """TARGET (주간 md 경로 | 주 ID | YYYY-MM-DD | 생략) → raw.md 경로."""
+    if target and target.endswith(".md"):
+        if target.endswith(cfg.get("raw_file_suffix", "_raw") + ".md"):
+            return target
+        base = target[:-3]
+        return base + (cfg.get("raw_file_suffix") or "_raw") + ".md"
+    # 주 ID 또는 날짜 → 주간 raw 경로
+    md = resolve_target(cfg, target)
+    base = md[:-3]
+    return base + (cfg.get("raw_file_suffix") or "_raw") + ".md"
+
+
 # ---------------------------------------------------------------- main
 
 def main(argv):
@@ -654,6 +810,9 @@ def main(argv):
         print("%s  OK — %d일 · 질문 %d개 · 시도 %d개" % ((p,) + counts(parse(p, categories(cfg), cfg.get("subcategories")))))
     elif cmd == "build":
         build(resolve_target(cfg, arg), cfg)
+    elif cmd == "from-raw":
+        p = resolve_raw_target(cfg, arg)
+        sys.stdout.write(draft_from_raw(parse_raw(p), p))
     else:
         sys.exit("모르는 명령: %s\n%s" % (cmd, __doc__))
 

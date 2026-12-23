@@ -175,6 +175,7 @@ To avoid over-correction of batch effects when re-running on the subset.
 ## wrapup과의 관계
 
 - wrapup은 같은 폴더의 `<주 ID>_raw.md`를 **우선 소스**로 읽음
+- wrapup 쪽 `rwrap.py from-raw TARGET` 가 이 다리 — raw.md 를 읽어 wrapup draft 를 stdout 으로 뽑는다. 자동 채움: 질문 · 종류 쌍 · 출처 · (있으면) 결론·다음 할 일
 - raw의 질문·답은 **그대로 복사** (요약 금지)
 - raw가 없는 날만 세션 추출로 fallback
 - 종류·세부종류 체계를 공유 — wrapup이 raw의 종류·세부종류를 그대로 받아 사용
